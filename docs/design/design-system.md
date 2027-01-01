@@ -60,6 +60,9 @@ Write in the words of the office. A button says what happens, and the message af
 `useForm` marks a page as unsaved. `LeaveGuard` asks before a link leaves it, sheets ask before they close, the browser asks before the tab closes.
 New candidates and vouchers are kept as drafts on the server, also when the person leaves at once.
 
+Text typed before the scripts have arrived, or filled in by a password manager, is taken over by `Input` and `Textarea`. Nothing may rebuild the
+page after loading, which is why reduced motion is not switched through Ant Design's `motion` token.
+
 ## Checks
 
 | File | Checks |
@@ -67,6 +70,7 @@ New candidates and vouchers are kept as drafts on the server, also when the pers
 | `e2e/layout.spec.ts` | 23 screens at 1440, 1024, 768, 390 and 360: no sideways scrolling, one title, no errors, axe (WCAG 2.2 AA) |
 | `e2e/visual.spec.ts` | Ten screens against pictures. Text is drawn differently on each system, so it runs on macOS only, not in CI |
 | `e2e/leave.spec.ts` | Unsaved entries and drafts |
+| `e2e/early.spec.ts` | Typing before the scripts have arrived, with and without reduced motion |
 
 After an intended change: `pnpm --filter @erp/web exec playwright test visual --update-snapshots`, then look at the new pictures before committing.
 

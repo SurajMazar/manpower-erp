@@ -19,7 +19,7 @@ export function antdTheme(t: Tokens, a: Appearance): ThemeConfig {
       colorSuccessBg: p.okSoft, colorWarningBg: p.warnSoft, colorErrorBg: p.dangerSoft, colorInfoBg: p.infoSoft, colorSuccessText: p.ok, colorWarningText: p.warn, colorErrorText: p.danger, colorInfoText: p.info,
       fontFamily: fontStack(t.font), fontFamilyCode: MONO, fontSize: t.fontSize, fontSizeHeading1: FONT_SIZE["2xl"], fontSizeHeading2: FONT_SIZE.xl, fontSizeHeading3: FONT_SIZE.lg, fontWeightStrong: 600,
       borderRadius: r, borderRadiusSM: Math.round(r * 0.75), borderRadiusXS: Math.round(r * 0.5), borderRadiusLG: Math.round(r * 1.5), controlHeight: d.control, controlHeightSM: Math.max(26, d.control - 8),
-      boxShadow: p.shadow, boxShadowSecondary: p.shadow, motionDurationFast: MOTION.fast, motionDurationMid: MOTION.mid, motionDurationSlow: MOTION.slow, motionEaseOut: MOTION.ease, zIndexPopupBase: LAYER.drawer, wireframe: false, motion: !a.still,
+      boxShadow: p.shadow, boxShadowSecondary: p.shadow, motionDurationFast: a.still ? "0s" : MOTION.fast, motionDurationMid: a.still ? "0s" : MOTION.mid, motionDurationSlow: a.still ? "0s" : MOTION.slow, motionEaseOut: MOTION.ease, zIndexPopupBase: LAYER.drawer, wireframe: false,
     },
     components: {
       Button: { primaryShadow: "none", defaultShadow: "none", dangerShadow: "none", fontWeight: 500, paddingInline: 13, dangerColor: a.dark ? "#1a0f0c" : "#ffffff" },

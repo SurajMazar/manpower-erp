@@ -1,7 +1,7 @@
 "use client";
 import { Checkbox, Form as AntForm, Input as AntInput, Select as AntSelect, Switch as AntSwitch, type CheckboxProps, type InputProps as AntInputProps, type InputRef } from "antd";
 import type { TextAreaProps } from "antd/es/input";
-import { createContext, useContext, useEffect, useId, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, type ChangeEvent, type ReactNode, type Ref } from "react";
 import { Search } from "../icons";
 import { cn } from "../utils/cn";
 
@@ -17,8 +17,27 @@ export function Field({ label, error, help, required, children, className }: { l
 /** A titled group of fields inside a longer form. */
 export const FormSection = ({ title, hint, children, wide }: { title: ReactNode; hint?: ReactNode; children: ReactNode; wide?: boolean }) => <fieldset className={cn("grid min-w-0 gap-x-5 gap-y-4 border-t pt-4", wide ? "" : "sm:grid-cols-2")}><legend className="contents"><span className="col-span-full block"><span className="block font-semibold">{title}</span>{hint && <span className="block text-sm text-muted">{hint}</span>}</span></legend>{children}</fieldset>;
 
-export const Input = ({ type, ...p }: AntInputProps & { ref?: Ref<InputRef> }) => { const f = useField(); return type === "password" ? <AntInput.Password {...f} {...p} /> : <AntInput {...f} {...(type ? { type } : {})} {...(type === "search" ? { prefix: <Search className="text-muted" />, allowClear: true } : {})} {...p} />; };
-export const Textarea = (p: TextAreaProps) => <AntInput.TextArea autoSize={{ minRows: p.rows ?? 3, maxRows: 14 }} {...useField()} {...p} />;
+/**
+ * Text that was typed, or filled in by a password manager, before the scripts arrived is only in the page and not yet known to the form.
+ * Without this, the first redraw would wipe it.
+ */
+function useEarly(id: string, value: unknown, tell: (el: HTMLInputElement & HTMLTextAreaElement) => void) {
+  const first = useRef({ value, tell });
+  useLayoutEffect(() => {
+    const el = document.getElementById(id) as (HTMLInputElement & HTMLTextAreaElement) | null, was = first.current;
+    if (el && typeof was.value === "string" && el.value && el.value !== was.value) was.tell(el);
+  }, [id]);
+}
+export const Input = ({ type, ...p }: AntInputProps & { ref?: Ref<InputRef> }) => {
+  const f = useField(), own = useId(), id = p.id ?? f.id ?? own;
+  useEarly(id, p.value, (el) => p.onChange?.({ target: el, currentTarget: el } as unknown as ChangeEvent<HTMLInputElement>));
+  return type === "password" ? <AntInput.Password {...f} {...p} id={id} /> : <AntInput {...f} {...(type ? { type } : {})} {...(type === "search" ? { prefix: <Search className="text-muted" />, allowClear: true } : {})} {...p} id={id} />;
+};
+export const Textarea = (p: TextAreaProps) => {
+  const f = useField(), own = useId(), id = p.id ?? f.id ?? own;
+  useEarly(id, p.value, (el) => p.onChange?.({ target: el, currentTarget: el } as unknown as ChangeEvent<HTMLTextAreaElement>));
+  return <AntInput.TextArea autoSize={{ minRows: p.rows ?? 3, maxRows: 14 }} {...f} {...p} id={id} />;
+};
 
 export type Option = { value: string; label: string };
 type SelectProps = { value: string | undefined; onChange: (v: string) => void; options: readonly Option[]; empty?: string; className?: string; disabled?: boolean; "aria-label"?: string; id?: string };
