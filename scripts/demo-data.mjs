@@ -2,6 +2,7 @@
 // Development only. Run after `pnpm bootstrap` with the API running: node scripts/demo-data.mjs
 import { readFileSync } from "node:fs";
 const env = Object.fromEntries(readFileSync(new URL("../.env", import.meta.url), "utf8").split("\n").filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+Object.assign(env, Object.fromEntries(["API_BIND", "PUBLIC_URL"].filter((k) => process.env[k]).map((k) => [k, process.env[k]])));
 const API = `http://${env.API_BIND || "127.0.0.1:3210"}/api/v1`, ORIGIN = env.PUBLIC_URL;
 if (env.APP_ENV !== "development") throw new Error("demo data is for development only");
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), at = (n, h = 10) => new Date(new Date(day(n)).getTime() + (h - 5.75) * 36e5).toISOString();
