@@ -228,3 +228,41 @@ async fn edits_do_not_overwrite_each_other_and_repeats_are_recognised() {
     let r = t.raw(t.request(Some(&m), "POST", "/import/candidates").header("content-type", "text/csv").body(csv.into()).unwrap(), m.ip).await.ok();
     assert!(r.to_string().contains("date_of_birth"), "{r}");
 }
+#[tokio::test(flavor = "multi_thread")]
+async fn imports_save_everything_or_nothing() {
+    let t = t().await;
+    let (m, r) = (t.demo("manager").await, t.demo("auditor").await);
+    let n = unique();
+    let send = async |u: &U, path: &str, csv: String| t.raw(t.request(Some(u), "POST", path).header("content-type", "text/csv").body(axum::body::Body::from(csv)).unwrap(), u.ip).await;
+    let count = async || -> i64 { sqlx::query_scalar("select count(*) from candidates where full_name like $1").bind(format!("%{n}")).fetch_one(&t.app.sys).await.unwrap() };
+    let head = "full_name,date_of_birth,gender,phone";
+    let bad = format!("{head}\nAsha {n},1996-02-03,female,9811111111\nBina {n},not-a-date,female,9822222222\n");
+    let out = send(&m, "/import/candidates?commit=true", bad).await.ok();
+    assert_eq!((&out["valid"], &out["saved"], &out["problems"][0]["row"]), (&json!(1), &json!(false), &json!(3)), "{out}");
+    assert_eq!(count().await, 0, "one wrong row keeps the whole file out");
+    let good = format!("\u{feff}{head}\nAsha {n},1996-02-03,female,9811111111\nBina {n},1997-02-03,female,9822222222\n");
+    assert_eq!(send(&m, "/import/candidates", good.clone()).await.ok()["saved"], false);
+    assert_eq!(count().await, 0, "a check alone saves nothing");
+    assert_eq!(send(&m, "/import/candidates?commit=true", good.clone()).await.ok()["saved"], true);
+    assert_eq!(count().await, 2);
+    assert_eq!(send(&m, "/import/candidates?commit=true", format!("{head},org_id\nX,1996-02-03,female,98,{}\n", m.org)).await.status, 400);
+    assert_eq!(send(&r, "/import/candidates?commit=true", good).await.status, 403);
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn labels_and_packets_are_real_pdfs() {
+    let t = t().await;
+    let (m, v, a) = (t.demo("manager").await, t.demo("verifier").await, t.demo("accountant").await);
+    let c = t.candidate(&m).await;
+    let p = t.passport(&m, c, "physical").await;
+    let number = t.get(&m, &format!("/passports/{p}")).await.ok()["number"].as_str().unwrap().to_string();
+    let l = t.post(&m, "/passports/labels", json!({"ids": [p]})).await;
+    assert!(l.status == 200 && lopdf::Document::load_mem(&l.bytes).unwrap().get_pages().len() == 1);
+    // A hand scanner types the code of the label, in any case.
+    assert_eq!(t.get(&m, &format!("/passports/scan/{}", number.to_lowercase())).await.ok()["id"], json!(p));
+    assert_eq!(t.get(&m, "/passports/scan/PP-999999").await.status, 404);
+    let (one, two) = (t.verified(&m, &v, "candidates", c, "passport_scan").await, t.verified(&m, &v, "candidates", c, "cv").await);
+    let k = t.post(&m, "/documents/packet", json!({"ids": [one, two], "title": "File for the embassy", "watermark": "COPY"})).await;
+    assert_eq!(k.status, 200, "{}", k.body);
+    assert_eq!(lopdf::Document::load_mem(&k.bytes).unwrap().get_pages().len(), 3, "a cover and both documents");
+    assert_eq!(t.post(&a, "/documents/packet", json!({"ids": [one], "title": "x"})).await.status, 403);
+}

@@ -1,0 +1,17 @@
+**
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates
+!apps/api
+!apps/web
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/desktop/package.json
+**/node_modules
+**/.next
+**/target
+**/test-results
+**/public/voice
+**/.env*

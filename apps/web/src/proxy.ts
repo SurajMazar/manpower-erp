@@ -29,4 +29,4 @@ export function proxy(request: NextRequest): NextResponse {
   if (!dev) res.headers.set("strict-transport-security", "max-age=63072000; includeSubDomains");
   return res;
 }
-export const config = { matcher: [{ source: "/((?!api/|_next/static|_next/image|favicon.ico|icon.svg|sounds/).*)" }] };
+export const config = { matcher: [{ source: "/((?!api/|_next/static|_next/image|favicon.ico|icon.svg|sounds/|voice/).*)" }] };

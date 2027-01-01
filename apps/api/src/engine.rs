@@ -32,8 +32,7 @@ fn columns(app: &App, a: &Auth, def: &Resource, detail: bool) -> String {
     let mut out = vec!["t.id", "t.number", "t.status", "t.branch_id", "t.assigned_to", "t.created_by", "t.created_at", "t.updated_at", "t.archived_at", "t.version", "(select name from branches where id = t.branch_id) as branch_id_label", "(select name from users where id = t.assigned_to) as assigned_to_label"].into_iter().map(String::from).collect::<Vec<_>>();
     for f in def.fields.iter().filter(|f| detail || f.list || f.name == def.title) {
         let n = f.name;
-        out.push(if !allowed(a, f) { format!("case when t.{n} is not null then '{MASK}' end as {n}") }
-            else if f.encrypted && !detail { format!("case when t.{n} is not null then '{MASK}' end as {n}") }
+        out.push(if !allowed(a, f) || (f.encrypted && !detail) { format!("case when t.{n} is not null then '{MASK}' end as {n}") }
             else if matches!(f.kind, Kind::Money | Kind::Decimal) { format!("trim_scale(t.{n})::text as {n}") }
             else { format!("t.{n}") });
         if let Some(l) = f.reference.and_then(|r| label_sql(app, r, &format!("t.{n}"))) { out.push(format!("{l} as {n}_label")); }

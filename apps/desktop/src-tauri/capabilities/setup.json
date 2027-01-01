@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "setup",
+  "description": "The local page that asks for the address of the office. Pages from the office get their own, smaller set at run time (see office_capability in lib.rs).",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-connect", "allow-office"]
+}

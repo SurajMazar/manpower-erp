@@ -41,7 +41,7 @@ function DocumentSheet({ id, close }: { id: string; close: () => void }) {
 function Preview({ id }: { id: string }) {
   const q = useQuery({ queryKey: ["preview", id], queryFn: () => api<{ url: string }>("POST", `/documents/${id}/access`, { download: false }), staleTime: 50_000, retry: false });
   if (q.error) return null;
-  // eslint-disable-next-line @next/next/no-img-element
+   
   return q.data ? <img src={q.data.url} alt="Preview of the document" className="max-h-96 rounded-md border object-contain" /> : <div className="skeleton h-40" />;
 }
 

@@ -1,93 +1,64 @@
 # Architecture
 
-## Assessment
-
-The repository started empty. The platform is a **modular monolith**: one API process, one worker
-process running the same code, one web app, and a thin desktop shell.
+A modular monolith: one Rust program that runs as the API or as the worker, one web app, and a thin desktop shell.
 
 ```
-Browser ─┐                        ┌─ PostgreSQL 16  (row-level security per organization)
-Desktop ─┼─► Next.js web ─► NestJS API ─┼─ Redis (queues, rate limits, live events)
-Public  ─┘   (same-origin /api)   └─ Object storage (local disk or S3-compatible)
-                                  NestJS worker ─ mail, notifications, schedules, migrations, exports
+Browser ─┐                 ┌─► Next.js (website, portal, staff app)
+Desktop ─┼─► proxy (Caddy) ─┤
+Public  ─┘                 └─► erp-api serve ──► PostgreSQL 16 (row-level security per organization)
+                                      │      ├─► Redis (limits, live events, short-lived locks)
+                               erp-api worker └─► file storage (disk, S3, R2, S3-compatible, GCS)
+                                      └─► SMTP, Gmail, ClamAV
 ```
 
-| Package | Responsibility |
+| Folder | Holds |
 | --- | --- |
-| `packages/shared` | Permission catalogue, resource definitions, Zod schemas, money, Nepali calendar, MRZ parser. No I/O. |
-| `apps/api` | All business rules, authorization, persistence, jobs and integrations. |
-| `apps/web` | Staff ERP (`/app`), candidate portal (`/portal`), public website (`/`). Presentation only. |
-| `apps/desktop` | Tauri 2 shell that opens the same web app and adds native notifications, tray and deep links. |
+| `crates/domain` | Definitions without input or output: record types, permissions and roles, workflow graph, Nepali calendar, money, passport lines |
+| `apps/api` | All rules, authorization, storage, jobs and integrations (Axum, SQLx, Tokio) |
+| `apps/web` | Website `/`, candidate portal `/portal`, staff app `/app` (Next.js, React). Shows what the API allows |
+| `apps/desktop` | Tauri 2 window for the same web app, with tray, notices and links |
+| `deploy` | Images, Compose file, proxy, release and smoke scripts |
 
-## Key decisions
+## Decisions
 
-1. **Resource definitions are shared.** Record types that are mainly data plus a status (employers,
-   interviews, medicals, visas, complaints …) are declared once in `packages/shared/src/resources`.
-   The API derives validation, filtering, field masking, scope checks, transitions, audit events and
-   OpenAPI from that declaration; the web app derives its tables and forms from the same one. One
-   enforcement path means one place to get authorization right.
-2. **High-risk domains are hand-written**: authentication, roles, passport custody, documents,
-   approvals, applications, accounting, storage. They do not go through the generic write path.
-3. **Every query runs in a transaction with an organization context.** `Db.tx()` sets `app.org_id`;
-   PostgreSQL row-level security rejects rows from other organizations even if a query forgets a filter.
-4. **History is enforced in the database.** Custody events, posted vouchers, published workflow
-   versions, stage history and audit logs are protected by triggers, not by convention.
-5. **Side effects go through an outbox.** Domain code writes an event in its own transaction; the
-   worker turns events into notifications and email. Accounting entries are the exception: they are
-   posted in the same transaction as the business event, so the two can never disagree.
-6. **Published workflow graphs are stored as one immutable JSON document per version**, because a
-   graph is always read, validated and frozen as a unit. Applications point at a version.
+1. **Record types are declared once.** Employers, interviews, medicals, visas, complaints and similar records are data plus a
+   status. `crates/domain/src/resources.rs` declares their fields, states and permissions. The API derives validation, filters,
+   masking, reach, transitions and audit entries from it (`engine.rs`), and the web app reads the same declaration from `/meta`.
+   There is one path on which authorization has to be right.
+2. **High-risk parts are written by hand**: sign-in, roles, passport custody, documents, approvals, applications, accounting,
+   storage. The general write path cannot reach their tables.
+3. **Every request runs in a transaction for one organization.** `App::tx` sets `app.org_id`. Row-level security hides rows of
+   other organizations even when a query forgets a filter.
+4. **History is kept by the database.** Triggers, not conventions, protect custody events, posted vouchers, published workflow
+   versions and the audit log.
+5. **Side effects wait for the commit.** Notices, email and exports are rows in `jobs`, written in the same transaction as the
+   change. Accounting entries are written directly in that transaction, so a receipt and its voucher can never disagree.
+6. **The queue is in PostgreSQL** (`for update skip locked`), not in Redis, so that a job exists exactly when its change does.
+7. **A published workflow is one frozen JSON document per version.** Applications point at a version. Only the migration tool moves them.
+8. **The web app and the API share one address.** The session cookie stays first-party and is never readable by scripts.
 
-## Requirement breakdown and dependencies
+## API
+
+- Base `/api/v1`. Lists answer `{items, total, page, pageSize}` and take `q`, `sort`, `page`, `pageSize` (at most 100) and `filter[field]`.
+- Errors are `{code, message, fields, requestId}`: 401 not signed in, 403 not allowed or `step_up_required`, 404 also for records
+  outside one's reach, 409 conflict, 422 fields, 429 too many attempts. Internal details are only in the log.
+- A status changes through `POST …/transition` or a named action, never through an update.
+- Writes need the `x-csrf-token` of the session. Critical writes accept an `idempotency-key`. Updates send the version they saw.
+- `erp-api contracts` prints the record types, permissions and countries as JSON. There is no OpenAPI document.
+- Every address is listed next to its requirement in [requirements-traceability.md](requirements-traceability.md).
+
+## Flow of the business
 
 ```
-organization ─► users/roles ─► audit
-      └─► branches ─► candidates ─► passports ─► custody
-                          └─► documents ─► storage
-employers ─► demands ─► approvals (LT) ─► vacancies ─► applications ─► interviews
-applications ─► medical, training, visa, contracts ─► travel ─► deployment ─► welfare
-fiscal years ─► accounts ─► vouchers ─► invoices, settlements ─► statements
-everything ─► reports, notifications, exports
+organization ─► branches, users, roles ─► audit
+candidates ─► passports ─► custody
+    └─► documents ─► storage
+employers ─► demands ─► approval and LT number ─► vacancies ─► applications ─► interviews
+applications ─► medical, training, visa, contract ─► travel ─► departure ─► welfare
+fiscal years ─► accounts ─► vouchers ◄─ invoices, receipts, refunds ─► statements
 ```
 
-## Domain model (aggregates)
+## Known limits
 
-- **Organization**: branches, departments, staff, users, roles, settings, themes.
-- **Candidate**: profile, contacts, consents, documents, passports.
-- **Passport**: identity (encrypted number + blind index), custody events, dispatches, inventory checks.
-- **Employer**: contacts, commercial terms, demands.
-- **Demand**: checklist, approval package, LT number, vacancies, capacity.
-- **Application**: workflow version, stage, stage history, interviews, medical, visa, contract, travel.
-- **Ledger**: fiscal years, periods, accounts, vouchers, lines, posting rules, invoices, settlements.
-
-## API design
-
-- Base path `/api/v1`. Lists return `{ items, total, page, pageSize }` and accept `q`, `sort`,
-  `page`, `pageSize` (maximum 100) and `filter[field]`.
-- Errors return `{ code, message, fields?, requestId }`. Internal details are never returned.
-- State changes are explicit: `POST /:resource/:id/transition`. Status cannot be set by an update.
-- Critical writes accept an `Idempotency-Key` header.
-- OpenAPI is served at `/api/docs` outside production and committed as `docs/openapi.json`.
-
-## UI route map
-
-| Area | Routes |
-| --- | --- |
-| Public | `/`, `/jobs`, `/jobs/[slug]`, `/process`, `/notices`, `/news`, `/faq`, `/contact`, `/p/[slug]` |
-| Access | `/login`, `/activate`, `/forgot`, `/reset`, `/portal/register`, `/portal/login` |
-| Portal | `/portal`, `/portal/profile`, `/portal/documents`, `/portal/applications`, `/portal/support` |
-| ERP | `/app` dashboard, `/app/passports`, `/app/pipeline`, `/app/workflows`, `/app/accounting/*`, `/app/reports`, `/app/settings/*`, `/app/r/[resource]` and `/app/r/[resource]/[id]` |
-
-## Roadmap
-
-Phases follow the brief: foundation → candidates and passports → demands → recruitment → visa and
-deployment → accounting → website and communications → desktop → hardening. The live status of every
-requirement is in [requirements-traceability.md](requirements-traceability.md).
-
-## Risks
-
-| Risk | Response |
-| --- | --- |
-| Statutory rules (VAT, TDS, foreign employment) differ from the defaults | Rules are configuration; a qualified Nepali professional must confirm them before go-live. |
-| No government API is known to be available | Approval and LT entry is manual and evidence-based. |
-| A single PostgreSQL instance | Encrypted backups with a tested restore; RPO and RTO to be agreed with the business. |
+One PostgreSQL server holds everything; see [backup and recovery](security/backup-recovery.md). Files pass through the API, which
+keeps checks in one place and limits uploads to 25 MB. Several API processes can run side by side; the worker may too, because jobs are locked one by one.

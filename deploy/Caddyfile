@@ -1,0 +1,33 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 27MB
+	}
+	# Straight to the API, so that it sees the address of the visitor and live updates are not buffered.
+	handle /api/* {
+		reverse_proxy api:3210 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy web:3220
+	}
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header -Server
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>uri query {
+					delete code
+					delete state
+					delete token
+					delete t
+					delete s
+				}
+			}
+		}
+	}
+}

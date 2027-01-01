@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; --bg: #f5f7fa; --ink: #17202b; --muted: #546273; --line: #7b8794; --field: #fff; --primary: #1f5fa8; --on: #fff; --danger: #a4231f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #10161d; --ink: #eef2f6; --muted: #a9b5c2; --line: #7b8794; --field: #18212b; --primary: #6ea5dd; --on: #0c141c; --danger: #ffa29b; } }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); }
+main { width: min(25rem, calc(100vw - 3rem)); }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+p { margin: 0 0 1.5rem; color: var(--muted); }
+label { display: block; font-weight: 600; margin-bottom: .35rem; }
+input, button { box-sizing: border-box; width: 100%; min-height: 2.75rem; border-radius: 8px; font: inherit; }
+input { border: 1px solid var(--line); background: var(--field); color: inherit; padding: 0 .75rem; }
+button { border: 0; background: var(--primary); color: var(--on); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+#error { color: var(--danger); min-height: 1.5rem; margin: .35rem 0 .75rem; }

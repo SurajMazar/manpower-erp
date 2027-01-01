@@ -73,7 +73,7 @@ async fn contact(State(app): State<App>, headers: HeaderMap, Json(b): Json<Conta
     check_origin(&app.cfg, &headers)?;
     app.limit(&format!("contact:{}", req().ip), 5, 3600).await?;
     auth::verify_captcha(&app, b.captcha.as_deref()).await?;
-    for (f, v, max) in [("name", &b.name, 120), ("contact", &b.contact, 120), ("subject", &b.subject, 160), ("message", &b.message, 4000)] { let n = v.trim().chars().count(); if n == 0 { return field(f, "Fill in this field"); } if n > max { return field(f, format!("Use at most {max} characters")); } }
+    for (f, v, max) in [("name", &b.name, 120), ("contact", &b.contact, 120), ("subject", &b.subject, 160), ("message", &b.message, 4000)] { let n = v.trim().chars().count(); if n == 0 { return field(f, "Fill in this field"); } else if n > max { return field(f, format!("Use at most {max} characters")); } }
     let org = public_org(&app).await?;
     let mut tx = app.tx(org).await?;
     new_ticket(&mut tx, org, None, b.subject.trim(), b.message.trim(), Some((b.name.trim(), b.contact.trim()))).await?;

@@ -108,9 +108,9 @@ const CHECKLISTS: &[(&str, &str, &[&str])] = &[
     ("Demand submission", "demands", &["demand_letter", "power_of_attorney", "employment_contract"]), ("Application", "applications", &["passport_scan", "photo"]), ("Visa", "visas", &["passport_scan", "photo", "medical_report"]),
     ("Deployment", "travels", &["visa_copy", "contract_signed", "ticket", "insurance", "orientation_certificate"]), ("Employer verification", "employers", &["employer_registration"]),
 ];
-const PAGES: &[(&str, &str, &str, &str)] = &[
-    ("page", "about", "About us", "Describe your company, its licence number and its offices here."), ("page", "privacy", "Privacy notice", "Explain which personal data you collect, why, how long you keep it and how people can ask for a copy, a correction or erasure. Have this text checked by a lawyer before you publish it."),
-    ("page", "terms", "Terms of use", "Describe the terms of your services. Have this text checked by a lawyer before you publish it."), ("page", "process", "How recruitment works", "Describe the steps from application to departure, and every fee a candidate may be asked to pay."),
+const PAGES: &[(&str, &str, &str, &str, &str)] = &[
+    ("page", "about", "About us", "हाम्रो बारेमा", "Describe your company, its licence number and its offices here."), ("page", "privacy", "Privacy notice", "गोपनीयता सूचना", "Explain which personal data you collect, why, how long you keep it and how people can ask for a copy, a correction or erasure. Have this text checked by a lawyer before you publish it."),
+    ("page", "terms", "Terms of use", "प्रयोगका सर्तहरू", "Describe the terms of your services. Have this text checked by a lawyer before you publish it."), ("page", "process", "How recruitment works", "भर्ना प्रक्रिया", "Describe the steps from application to departure, and every fee a candidate may be asked to pay."),
 ];
 
 pub struct NewOrg<'a> { pub slug: &'a str, pub name: &'a str, pub email: &'a str, pub admin: &'a str, pub password: Option<String> }
@@ -147,7 +147,7 @@ pub async fn create_org(app: &App, n: NewOrg<'_>) -> Result<(Uuid, Uuid)> {
     crate::accounting::insert_year(&mut tx, org, Some(user), start, true, "").await?;
     for (code, name, class, expiry, portal, profile) in DOCUMENT_TYPES { sqlx::query("insert into document_types (org_id, code, name, classification, has_expiry, portal_upload, image_profile, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8)").bind(org).bind(code).bind(name).bind(class).bind(expiry).bind(portal).bind(profile).bind(user).execute(&mut *tx).await?; }
     for (name, subject, codes) in CHECKLISTS { sqlx::query("insert into checklists (org_id, name, subject, document_codes, created_by) values ($1,$2,$3,$4,$5)").bind(org).bind(name).bind(subject).bind(codes).bind(user).execute(&mut *tx).await?; }
-    for (i, (kind, slug, title, body)) in PAGES.iter().enumerate() { sqlx::query("insert into pages (org_id, kind, slug, title, body, position, status, created_by) values ($1,$2,$3,$4,$5,$6,'draft',$7)").bind(org).bind(kind).bind(slug).bind(title).bind(body).bind(i as i32).bind(user).execute(&mut *tx).await?; }
+    for (i, (kind, slug, title, ne, body)) in PAGES.iter().enumerate() { sqlx::query("insert into pages (org_id, kind, slug, title, title_ne, body, position, status, created_by) values ($1,$2,$3,$4,$8,$5,$6,'draft',$7)").bind(org).bind(kind).bind(slug).bind(title).bind(body).bind(i as i32).bind(user).bind(ne).execute(&mut *tx).await?; }
     let w: Uuid = sqlx::query_scalar("insert into workflows (org_id, name, is_default, created_by) values ($1,'Standard recruitment',true,$2) returning id").bind(org).bind(user).fetch_one(&mut *tx).await?;
     sqlx::query("insert into workflow_versions (org_id, workflow_id, version, status, graph, published_at, published_by, created_by) values ($1,$2,1,'published',$3,now(),$4,$4)").bind(org).bind(w).bind(serde_json::to_value(workflow::default_graph())?).bind(user).execute(&mut *tx).await?;
     sqlx::query("insert into storage_providers (org_id, name, kind, is_active, created_by, tested_at) values ($1,'Local disk','local',true,$2,now())").bind(org).bind(user).execute(&mut *tx).await?;

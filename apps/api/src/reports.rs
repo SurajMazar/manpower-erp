@@ -90,8 +90,28 @@ pub async fn build(app: &App, tx: &mut Tx, a: &Auth, name: &str, p: &Params) -> 
             Report { title: if ne { o.ne } else { o.title }.into(), columns: o.cols.split('|').map(|x| { let mut i = x.split(':'); c(i.next().unwrap_or_default(), i.next().unwrap_or_default(), kind_of(i.next().unwrap_or_default())) }).collect(), truncated: rows.len() >= 20_000, rows, ..Report::default() }
         } else { return Err(Error::NotFound) };
     if r.subtitle.is_empty() { r.subtitle = if name == "balance-sheet" { format!("{to}") } else if name.contains("ageing") || name.starts_with("list:") { format!("{today}") } else { format!("{from} – {to}") }; }
-    if ne { for c in &mut r.columns { c.label = nepali(&c.label).into(); } }
+    if ne {
+        for c in &mut r.columns { c.label = nepali(&c.label).into(); }
+        for n in &mut r.notes { *n = nepali_line(n); }
+        // Headings and totals are written by the report itself. Names of accounts and people stay as they were entered.
+        for v in r.rows.iter_mut().filter(|v| v["_bold"] == true).filter_map(Value::as_object_mut) {
+            for x in v.values_mut() { if let Value::String(t) = x { *t = nepali_line(t); } }
+        }
+    }
     Ok(r)
+}
+fn nepali_line(s: &str) -> String {
+    match s {
+        "Total" => "जम्मा", "Income" => "आम्दानी", "Expense" => "खर्च", "Assets" => "सम्पत्ति", "Liabilities" => "दायित्व", "Equity" => "पुँजी", "Liabilities and equity" => "दायित्व र पुँजी",
+        "Total income" => "जम्मा आम्दानी", "Total expense" => "जम्मा खर्च", "Total assets" => "जम्मा सम्पत्ति", "Total liabilities" => "जम्मा दायित्व", "Total equity" => "जम्मा पुँजी",
+        "Net profit" => "खुद नाफा", "Net loss" => "खुद नोक्सान", "Net change" => "खुद परिवर्तन", "Result of years that are not closed" => "बन्द नभएका वर्षको नतिजा",
+        "Operating activities" => "सञ्चालन गतिविधि", "Investing activities" => "लगानी गतिविधि", "Financing activities" => "वित्तीय गतिविधि",
+        "Net cash from operating activities" => "सञ्चालन गतिविधिबाट खुद नगद", "Net cash from investing activities" => "लगानी गतिविधिबाट खुद नगद", "Net cash from financing activities" => "वित्तीय गतिविधिबाट खुद नगद",
+        "Cash and bank at the start" => "सुरुको नगद र बैंक", "Cash and bank at the end" => "अन्त्यको नगद र बैंक",
+        "Debit and credit are equal." => "डेबिट र क्रेडिट बराबर छन्।", "Assets equal liabilities and equity." => "सम्पत्ति, दायित्व र पुँजीको योगसँग बराबर छ।",
+        "Positive amounts are owed to us, negative amounts are owed by us." => "धनात्मक रकम हामीले पाउनुपर्ने र ऋणात्मक रकम हामीले तिर्नुपर्ने हो।",
+        other => other,
+    }.into()
 }
 /// The list of any record type, with the filters that are set on screen.
 async fn list_report(app: &App, tx: &mut Tx, a: &Auth, name: &str, p: &Params) -> Result<Report> {
@@ -139,7 +159,7 @@ async fn financial(tx: &mut Tx, a: &Auth, name: &str, p: &Params, from: NaiveDat
             let open = row!(tx, format!("select trim_scale(coalesce(sum(l.debit - l.credit), 0))::text as n from voucher_lines l join vouchers v on v.id = l.voucher_id join accounts c on c.id = l.account_id where {scope} and v.date < $1 and $2::date is not null and {pick}"), from, to, b, &ptype, id, role)?;
             let mut bal = dec(&open["n"]);
             r.columns = vec![c("date", "Date", "date"), c("number", "Voucher", "text"), c("account", "Account", "text"), c("narration", "Narration", "text"), c("debit", "Debit", "money"), c("credit", "Credit", "money"), c("balance", "Balance", "money")];
-            let list = rows!(tx, format!("select v.date, v.number, {} as account, coalesce(l.description, v.narration) as narration, trim_scale(l.debit)::text as debit, trim_scale(l.credit)::text as credit, '/app/accounting/vouchers/' || v.id as _link from voucher_lines l join vouchers v on v.id = l.voucher_id join accounts c on c.id = l.account_id where {scope} and v.date between $1 and $2 and {pick} order by v.date, v.posted_at, v.number, l.line_no limit 20000", if by_party { format!("c.code || ' ' || {name_col}") } else { format!("(select string_agg(distinct x.name, ', ') from voucher_lines o join accounts x on x.id = o.account_id where o.voucher_id = v.id and o.account_id <> l.account_id)") }), from, to, b, &ptype, id, role)?;
+            let list = rows!(tx, format!("select v.date, v.number, {} as account, coalesce(l.description, v.narration) as narration, trim_scale(l.debit)::text as debit, trim_scale(l.credit)::text as credit, '/app/accounting/vouchers/' || v.id as _link from voucher_lines l join vouchers v on v.id = l.voucher_id join accounts c on c.id = l.account_id where {scope} and v.date between $1 and $2 and {pick} order by v.date, v.posted_at, v.number, l.line_no limit 20000", if by_party { format!("c.code || ' ' || {name_col}") } else { "(select string_agg(distinct x.name, ', ') from voucher_lines o join accounts x on x.id = o.account_id where o.voucher_id = v.id and o.account_id <> l.account_id)".to_string() }), from, to, b, &ptype, id, role)?;
             r.truncated = list.len() >= 20_000;
             r.rows.push(json!({"narration": "Opening balance", "balance": s(bal), "_bold": true}));
             let (mut d, mut cr) = (Decimal::ZERO, Decimal::ZERO);

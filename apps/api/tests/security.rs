@@ -216,3 +216,15 @@ async fn invitations_and_resets_use_single_links() {
     t.send(None, "POST", "/auth/login", json!({"email": mail, "password": "another-Good-phrase-1"})).await.ok();
     for m in [mail.as_str(), "nobody@example.com"] { assert_eq!(t.send(None, "POST", "/auth/forgot", json!({"email": m})).await.status, 204); }
 }
+#[tokio::test(flavor = "multi_thread")]
+async fn every_table_of_an_organization_is_protected() {
+    let t = t().await;
+    let open: Vec<String> = sqlx::query_scalar("select c.relname::text from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped
+        where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and (not c.relrowsecurity or not exists (select 1 from pg_policy p where p.polrelid = c.oid))
+        and has_table_privilege('erp_app', c.oid, 'select')").fetch_all(&t.app.sys).await.unwrap();
+    assert!(open.is_empty(), "no row protection: {open:?}");
+    let (owner, bypass): (i64, bool) = sqlx::query_as("select (select count(*) from pg_class c join pg_roles r on r.oid = c.relowner where r.rolname = 'erp_app'), (select rolbypassrls or rolsuper from pg_roles where rolname = 'erp_app')").fetch_one(&t.app.sys).await.unwrap();
+    assert_eq!((owner, bypass), (0, false), "the role of the requests must not be able to lift the protection");
+    let none: i64 = sqlx::query_scalar("select count(*) from candidates").fetch_one(&t.app.pool).await.unwrap();
+    assert_eq!(none, 0, "without an organization there are no rows");
+}

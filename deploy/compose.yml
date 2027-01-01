@@ -1,0 +1,96 @@
+# One server, all parts. See docs/deployment.md. Copy env.example to .env next to this file first.
+name: manpower-erp
+x-hard: &hard
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+x-api: &api
+  <<: *hard
+  image: ${IMAGE_PREFIX:-ghcr.io/surajmazar/manpower-erp}/api:${VERSION:?set VERSION to a release}
+  environment: &env
+    APP_ENV: ${APP_ENV:-production}
+    PUBLIC_URL: ${PUBLIC_URL:?}
+    PUBLIC_ORG: ${PUBLIC_ORG:?}
+    DATABASE_URL: postgres://erp_app:${APP_DB_PASSWORD:?}@db:5432/erp
+    DATABASE_SYSTEM_URL: postgres://erp_system:${SYSTEM_DB_PASSWORD:?}@db:5432/erp
+    REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+    DATA_KEYS: ${DATA_KEYS:?}
+    INDEX_KEY: ${INDEX_KEY:?}
+    SIGNING_KEY: ${SIGNING_KEY:?}
+    CLAMAV_ADDR: clamav:3310
+    OIDC_ISSUER: ${OIDC_ISSUER:-}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+    OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+    GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+    GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+    CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+    CAPTCHA_SECRET: ${CAPTCHA_SECRET:-}
+    CAPTCHA_VERIFY_URL: ${CAPTCHA_VERIFY_URL:-}
+  tmpfs: ["/tmp:size=128m,mode=1777"]
+  volumes: ["files:/data/files"]
+  networks: [inside, outside]
+services:
+  proxy:
+    <<: *hard
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE]
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS:?}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data", "caddy-config:/config"]
+    networks: [inside, outside]
+    depends_on: { api: { condition: service_healthy }, web: { condition: service_healthy } }
+  web:
+    <<: *hard
+    image: ${IMAGE_PREFIX:-ghcr.io/surajmazar/manpower-erp}/web:${VERSION:?}
+    environment: { PUBLIC_URL: "${PUBLIC_URL:?}", API_URL: "http://api:3210" }
+    tmpfs: ["/tmp:size=64m,mode=1777", "/app/apps/web/.next/cache:size=256m,uid=1000,gid=1000,mode=0700"]
+    networks: [inside]
+  api:
+    <<: *api
+    command: ["serve"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+  worker:
+    <<: *api
+    command: ["worker"]
+    healthcheck: { disable: true }
+    depends_on: { api: { condition: service_healthy } }
+  # docker compose run --rm migrate. The only part that holds the owner's password.
+  migrate:
+    <<: *api
+    profiles: [tools]
+    restart: "no"
+    command: ["migrate"]
+    environment: { <<: *env, DATABASE_OWNER_URL: "postgres://erp_owner:${OWNER_DB_PASSWORD:?}@db:5432/erp" }
+    healthcheck: { disable: true }
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+  db:
+    restart: unless-stopped
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    security_opt: ["no-new-privileges:true"]
+    environment: { POSTGRES_USER: erp_owner, POSTGRES_DB: erp, POSTGRES_PASSWORD: "${OWNER_DB_PASSWORD:?}", APP_DB_PASSWORD: "${APP_DB_PASSWORD:?}", SYSTEM_DB_PASSWORD: "${SYSTEM_DB_PASSWORD:?}", POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --encoding=UTF8 --locale=C" }
+    volumes: ["db:/var/lib/postgresql/data", "./init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro"]
+    shm_size: 256m
+    networks: [inside]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U erp_owner -d erp -h 127.0.0.1"], interval: 5s, timeout: 3s, retries: 20 }
+  redis:
+    <<: *hard
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: redis
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?}" }
+    command: ["sh", "-c", "printf 'requirepass %s\\nsave \"\"\\nappendonly no\\nmaxmemory 256mb\\nmaxmemory-policy volatile-lru\\n' \"$$REDIS_PASSWORD\" | exec redis-server -"]
+    tmpfs: ["/data:size=16m"]
+    networks: [inside]
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"], interval: 5s, timeout: 3s, retries: 20 }
+  clamav:
+    restart: unless-stopped
+    image: clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["clamav:/var/lib/clamav"]
+    networks: [inside, outside]
+# Only the proxy publishes ports. The database and Redis cannot be reached from outside and cannot reach the internet.
+networks:
+  inside: { internal: true }
+  outside: {}
+volumes: { db: {}, files: {}, caddy: {}, caddy-config: {}, clamav: {} }

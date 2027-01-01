@@ -2,7 +2,7 @@
 import { Check as Tick, ChevronsUpDown, X } from "lucide-react";
 import Link from "next/link";
 import { Popover } from "radix-ui";
-import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useRef, useState, type ReactNode, useMemo } from "react";
 import { str, type Rec } from "@/lib/api";
 import { toAd, toBs } from "@/lib/calendar";
 import { date, fromLocalInput, money, number, otherCalendar, time, toLocalInput, words, type View } from "@/lib/format";
@@ -16,7 +16,7 @@ export function RecordPicker({ from, value, label, onChange, path, disabled, pla
   const wait = useDeferredValue(q), field = useField(), list = useRef<HTMLUListElement>(null);
   const base = path ?? `/lookup/${from}`;
   const r = useApi<{ items: Hit[] }>(open || (value && !name) ? `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(wait)}` : null, { keep: true });
-  const hits = r.data?.items ?? [];
+  const found = r.data?.items, hits = useMemo(() => found ?? [], [found]);
   useEffect(() => { if (label) setName(label); }, [label]);
   useEffect(() => { if (value && !name) { const h = hits.find((x) => x.id === value); if (h) setName(h.label); } if (!value && name) setName(""); }, [value, hits, name]);
   useEffect(() => { setAt(0); }, [wait]);

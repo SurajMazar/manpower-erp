@@ -1,0 +1,46 @@
+# A tag such as v1.4.0 builds, scans, signs and publishes both images. Deployment waits for approval in the
+# "production" environment and only runs when a server is configured there (docs/deployment.md).
+name: Release
+on: { push: { tags: ["v*.*.*"] } }
+permissions: { contents: read }
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions: { contents: read, packages: write, id-token: write, attestations: write }
+    strategy: { matrix: { part: [api, web] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: names
+        env: { REPO: "${{ github.repository }}", TAG: "${{ github.ref_name }}", PART: "${{ matrix.part }}" }
+        run: echo "image=ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')/$PART" >> "$GITHUB_OUTPUT"; echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with: { context: ., file: "deploy/${{ matrix.part }}.Dockerfile", push: true, tags: "${{ steps.names.outputs.image }}:${{ steps.names.outputs.version }}", sbom: true, provenance: mode=max }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "${{ steps.names.outputs.image }}@${{ steps.build.outputs.digest }}", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with: { image: "${{ steps.names.outputs.image }}@${{ steps.build.outputs.digest }}", artifact-name: "${{ matrix.part }}.spdx.json", upload-release-assets: false }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-name: "${{ steps.names.outputs.image }}", subject-digest: "${{ steps.build.outputs.digest }}", push-to-registry: true }
+  deploy:
+    needs: images
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Update the server
+        env: { HOST: "${{ vars.DEPLOY_HOST }}", DIR: "${{ vars.DEPLOY_DIR }}", KEY: "${{ secrets.DEPLOY_SSH_KEY }}", KNOWN: "${{ secrets.DEPLOY_KNOWN_HOSTS }}", TAG: "${{ github.ref_name }}" }
+        run: |
+          umask 077; printf '%s\n' "$KEY" > key; printf '%s\n' "$KNOWN" > known
+          scp -i key -o UserKnownHostsFile=known -o StrictHostKeyChecking=yes deploy/compose.yml deploy/Caddyfile deploy/init-roles.sh deploy/release.sh "$HOST:$DIR/"
+          ssh -i key -o UserKnownHostsFile=known -o StrictHostKeyChecking=yes "$HOST" "sh '$DIR/release.sh' '${TAG#v}'"
+      - if: always()
+        run: rm -f key known

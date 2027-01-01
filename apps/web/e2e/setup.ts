@@ -21,7 +21,11 @@ setup("sign in once per role", async ({ browser, baseURL }) => {
 setup("the administrator needs a second factor, then sets up mail", async ({ browser, baseURL }) => {
   // Repeated runs keep the session, because the server limits sign-ins. A fresh checkout always takes the whole path.
   const old = existsSync(state("admin")) ? await browser.newContext({ storageState: state("admin"), baseURL }) : null;
-  if (old && (await old.request.get("/api/v1/auth/me")).ok()) { await mail(old.request); await old.close(); return; }
+  if (old && (await old.request.get("/api/v1/auth/me")).ok()) {
+    // Settings ask for a recent confirmation, also in a session that is still valid.
+    await api(old.request, "POST", "/auth/step-up", { password: env("DEMO_PASSWORD"), code: totp(adminSecret.read()) });
+    await mail(old.request); await old.close(); return;
+  }
   const c = await browser.newContext({ baseURL }), page = await c.newPage();
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@example.com");

@@ -47,7 +47,7 @@ fn words(n: u64) -> String {
     };
     match n {
         0..=19 => ONES[n as usize].to_string(),
-        20..=99 => format!("{}{}", TENS[(n / 10) as usize], if n % 10 == 0 { String::new() } else { format!("-{}", ONES[(n % 10) as usize]) }),
+        20..=99 => format!("{}{}", TENS[(n / 10) as usize], if n.is_multiple_of(10) { String::new() } else { format!("-{}", ONES[(n % 10) as usize]) }),
         100..=999 => part(n, 100, "hundred"),
         1_000..=99_999 => part(n, 1_000, "thousand"),
         100_000..=9_999_999 => part(n, 100_000, "lakh"),

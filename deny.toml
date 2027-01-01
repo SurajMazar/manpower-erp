@@ -1,0 +1,24 @@
+# cargo deny check       Known problems, licences and sources of the Rust dependencies.
+[advisories]
+version = 2
+# Packages that are no longer maintained are reported for our own direct dependencies. Transitive ones are listed in docs/security/security-risk-register.md.
+unmaintained = "workspace"
+ignore = [
+  { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.38 is only used by typst to read the citation styles that it ships with. No document or user input reaches it." },
+  { id = "RUSTSEC-2026-0195", reason = "Same as above." },
+  { id = "RUSTSEC-2026-0543", reason = "chrono: no longer maintained, no known hole. SQLx and others still build on it. Risk register 8." },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz: same as chrono." },
+]
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = ["MIT", "MIT-0", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "CC0-1.0", "0BSD", "BSL-1.0", "MPL-2.0", "CDLA-Permissive-2.0", "Unlicense"]
+[licenses.private]
+ignore = true
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

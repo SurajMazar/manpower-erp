@@ -1,0 +1,84 @@
+name: CI
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - &services
+        name: Start PostgreSQL and Redis
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq redis-server >/dev/null && sudo systemctl stop redis-server
+          mkdir -p .data/bin && ln -s "$(command -v redis-server)" .data/bin/redis-server
+          export PGBIN=/usr/lib/postgresql/16/bin; echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
+          sh scripts/services.sh start
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: sh scripts/test.sh
+      - run: cargo build --locked -p erp-api
+      - name: Back up, restore and compare
+        run: sudo apt-get install -yq age >/dev/null && target/debug/erp-api migrate && target/debug/erp-api demo-seed && sh scripts/restore-drill.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: erp-api, path: target/debug/erp-api, retention-days: 1 }
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec eslint . --max-warnings 0
+      - run: pnpm -r typecheck
+      - run: node scripts/traceability.mjs --check
+      - run: pnpm --filter @erp/web build
+      - run: tar -C apps/web/.next -cf web.tar standalone static
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: web, path: web.tar, retention-days: 1 }
+  journeys:
+    needs: [backend, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: built }
+      - run: mkdir -p target/debug apps/web/.next && mv built/erp-api/erp-api target/debug/ && chmod +x target/debug/erp-api && tar -C apps/web/.next -xf built/web/web.tar && node apps/web/scripts/voice-engine.mjs
+      - *services
+      - run: pnpm --filter @erp/web exec playwright install --with-deps chromium
+      - run: sh scripts/e2e.sh
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: journeys, path: "apps/web/test-results", retention-days: 7 }
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build both images
+        run: |
+          docker buildx build --load -f deploy/api.Dockerfile -t local/api:ci --cache-from type=gha,scope=api --cache-to type=gha,scope=api,mode=max . &
+          docker buildx build --load -f deploy/web.Dockerfile -t local/web:ci --cache-from type=gha,scope=web --cache-to type=gha,scope=web,mode=max . & w=$!
+          wait $w; wait; docker image inspect local/api:ci local/web:ci --format '{{.RepoTags}} {{.Size}}'
+      - name: Start the production setup and use it through the proxy
+        run: sudo apt-get update -q && sudo apt-get install -yq age >/dev/null && sh deploy/smoke.sh
+      - name: Look for known problems in the images
+        run: |
+          for i in api web; do docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "local/$i:ci"; done

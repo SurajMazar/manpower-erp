@@ -17,18 +17,21 @@
     "contracts": "cargo run -q -p erp-api -- contracts",
     "build": "cargo build --release -p erp-api && pnpm --filter @erp/web build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "eslint apps --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 && cargo clippy --workspace --all-targets -- -D warnings",
     "test": "sh scripts/test.sh",
-    "e2e": "pnpm --filter @erp/web e2e",
-    "backup": "sh scripts/backup.sh backup",
-    "backup:drill": "sh scripts/backup.sh drill",
-    "trace": "node scripts/traceability.mjs"
+    "e2e": "sh scripts/e2e.sh",
+    "backup": "sh scripts/backup.sh",
+    "backup:drill": "sh scripts/restore-drill.sh",
+    "trace": "node scripts/traceability.mjs",
+    "secrets": "sh scripts/secret-check.sh"
   },
   "devDependencies": {
+    "@next/eslint-plugin-next": "^16.5.3",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "redis-memory-server": "^0.18.2",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.79.0"
-  }
+  },
+  "packageManager": "pnpm@12.31.0"
 }

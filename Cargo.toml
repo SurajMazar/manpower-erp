@@ -11,6 +11,10 @@ publish = false
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+[workspace.lints.clippy]
+# Rows that are read straight into tuples next to their query are clearer than a named type for each.
+type_complexity = "allow"
+
 [profile.dev]
 debug = "line-tables-only"
 [profile.dev.package."*"]

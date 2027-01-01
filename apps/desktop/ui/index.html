@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connect to your office</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <h1>Connect to your office</h1>
+  <p>Enter the address that you also use in the browser. Your administrator can tell you.</p>
+  <form id="form" novalidate>
+    <label for="address">Address</label>
+    <input id="address" name="address" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="erp.example.com" aria-describedby="error" required autofocus>
+    <p id="error" role="alert"></p>
+    <button type="submit">Connect</button>
+  </form>
+</main>
+<script src="main.js"></script>
+</body>
+</html>

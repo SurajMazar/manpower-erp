@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, str, type Rec } from "@/lib/api";
 import { ago } from "@/lib/format";
-import { playSound, showDesktop } from "@/lib/sound";
+import { desktopApp, playSound, showDesktop } from "@/lib/sound";
 import { useApi, useMe, useMeta } from "@/lib/session";
 import { Badge, IconButton, Menu, cn, toast } from "./ui";
 import { refPath } from "./fields";
@@ -58,6 +58,7 @@ function useLive() {
 }
 function Notes() {
   const q = useApi<{ items: Note[]; unread: number }>("/notifications", { every: 60_000 }), qc = useQueryClient(), router = useRouter(), n = q.data?.unread ?? 0;
+  useEffect(() => { void desktopApp()?.core.invoke("unread", { count: n }).catch(() => null); }, [n]);
   const go = async (x: Note) => { if (!x.read_at) await api("POST", "/notifications/read", { ids: [x.id] }).catch(() => null); void qc.invalidateQueries({ queryKey: ["/notifications"] }); if (x.link) router.push(x.link); };
   return <Menu label="Notifications" trigger={<button type="button" aria-label={n ? `Notifications, ${n} unread` : "Notifications"} className="relative grid size-9 max-md:size-11 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"><Bell className="size-[18px]" />{n > 0 && <span className="num absolute end-0.5 top-0.5 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-semibold text-surface">{n > 99 ? "99+" : n}</span>}</button>} items={[...(q.data?.items ?? []).slice(0, 7).map((x) => ({ label: `${x.title} · ${ago(x.created_at)}`, onSelect: () => void go(x), icon: <span className={cn("size-2 shrink-0 rounded-full", x.read_at ? "bg-line" : "bg-info")} /> })), ...(q.data?.items.length ? [] : [{ label: "Nothing new" }]), "line" as const, { label: "See all notifications", href: "/app/notifications" }]} />;
 }
@@ -80,7 +81,7 @@ export function Shell({ children, logo }: { children: ReactNode; logo: boolean }
   useEffect(() => { setDrawer(false); }, [path]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFind((o) => !o); } }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
   useEffect(() => { const off = () => toast("You are offline. Changes cannot be saved", "danger"), on = () => toast("You are online again"); addEventListener("offline", off); addEventListener("online", on); return () => { removeEventListener("offline", off); removeEventListener("online", on); }; }, []);
-  const brand = (small?: boolean) => <Link href="/app" className={cn("flex h-14 shrink-0 items-center gap-2.5 px-4 font-semibold text-side-ink", small && "justify-center px-0")}>{/* eslint-disable-next-line @next/next/no-img-element */}{logo ? <img src="/api/v1/branding/logo" alt={small ? me.organization.name : ""} className="size-7 rounded-sm object-contain" /> : <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-primary text-sm text-on-primary" aria-hidden>{me.organization.name.slice(0, 1)}</span>}{!small && <span className="truncate">{me.organization.name}</span>}</Link>;
+  const brand = (small?: boolean) => <Link href="/app" className={cn("flex h-14 shrink-0 items-center gap-2.5 px-4 font-semibold text-side-ink", small && "justify-center px-0")}>{ }{logo ? <img src="/api/v1/branding/logo" alt={small ? me.organization.name : ""} className="size-7 rounded-sm object-contain" /> : <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-primary text-sm text-on-primary" aria-hidden>{me.organization.name.slice(0, 1)}</span>}{!small && <span className="truncate">{me.organization.name}</span>}</Link>;
   return <div className="min-h-dvh lg:grid lg:grid-cols-[4rem_minmax(0,1fr)] xl:grid-cols-[15.5rem_minmax(0,1fr)]">
     <a href="#main" className="sr-only z-[110] rounded-md bg-primary px-3 py-2 text-on-primary focus:not-sr-only focus:fixed focus:start-3 focus:top-3">Skip to content</a>
     <aside className="sticky top-0 hidden h-dvh flex-col border-e border-side-line bg-side no-print lg:flex"><div className="hidden min-h-0 flex-1 flex-col xl:flex">{brand()}<div className="min-h-0 flex-1 overflow-y-auto pb-4"><Nav /></div></div><div className="flex min-h-0 flex-1 flex-col xl:hidden">{brand(true)}<div className="min-h-0 flex-1 overflow-y-auto pb-4"><Nav small /></div></div></aside>

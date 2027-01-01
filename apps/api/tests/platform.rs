@@ -8,7 +8,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 async fn t() -> T { start("platform", 4).await }
 async fn serve(r: Router) -> String { let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap(); let a = l.local_addr().unwrap(); tokio::spawn(async move { axum::serve(l, r).await.unwrap() }); format!("http://{a}") }
 /// Works through the queue until `done` holds. Other tests may take jobs as well.
-async fn until(t: &T, what: &str, done: impl AsyncFn() -> bool) { for _ in 0..200 { if done().await { return; } if !erp_api::jobs::step(&t.app).await.unwrap() { tokio::time::sleep(Duration::from_millis(50)).await; } } panic!("{what} did not happen"); }
+async fn until(t: &T, what: &str, done: impl AsyncFn() -> bool) { for _ in 0..200 { if done().await { return; }
+    if !erp_api::jobs::step(&t.app).await.unwrap() { tokio::time::sleep(Duration::from_millis(50)).await; } } panic!("{what} did not happen"); }
 type Box_ = Arc<Mutex<Vec<String>>>;
 async fn smtp(out: Box_) -> u16 {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap(); let port = l.local_addr().unwrap().port();
@@ -118,7 +119,8 @@ async fn storage_moves_are_verified_and_can_be_undone() {
     t.post(&admin, &format!("/storage/migrations/{id}/switch"), Value::Null).await.ok();
     assert_eq!(open().await.bytes, first, "the same file from the new place");
     assert_eq!(export().await, 200, "an export from before the switch");
-    bucket.lock().unwrap().clear();
+    // Exports of the tests that run beside this one stay.
+    bucket.lock().unwrap().retain(|k, _| k.contains("exports/"));
     assert!(open().await.status >= 400);
     t.post(&admin, &format!("/storage/migrations/{id}/rollback"), Value::Null).await.ok();
     assert_eq!(open().await.bytes, first, "the source was kept");
@@ -237,4 +239,34 @@ async fn schedules_run_and_every_list_answers() {
     for p in ["/dashboard", "/reports", "/jobs", "/workflows", "/applications", "/applications/board", "/passports", "/passports/summary", "/passports/inventory", "/passports/dispatches", "/lt-register", "/users", "/roles", "/permissions", "/documents", "/accounting/accounts", "/accounting/vouchers", "/accounting/invoices", "/accounting/settlements", "/accounting/bank/statements", "/accounting/parties/candidates", "/accounting/posting-rules", "/notifications", "/notifications/preferences", "/organization", "/themes", "/audit", "/mailboxes", "/auth/sessions", "/auth/history", "/auth/identities", "/settings/images", "/storage/providers", "/storage/migrations", "/saved-views/candidates"] { let x = t.get(&admin, p).await; assert_eq!(x.status, 200, "{p}: {}", x.body); }
     assert!(meta.to_string().len() > 10_000);
     for o in ["approval-expiry", "candidates-source", "visa-status", "medical-results", "complaints"] { t.get(&admin, &format!("/reports/{o}")).await.ok(); }
+}
+/// Speaks the INSTREAM protocol of clamd and calls everything that holds the word `harmful` infected.
+async fn clamd() -> String {
+    use tokio::io::AsyncReadExt;
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap(); let at = l.local_addr().unwrap().to_string();
+    tokio::spawn(async move { loop {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut cmd = [0u8; 10]; s.read_exact(&mut cmd).await.unwrap(); assert_eq!(&cmd, b"zINSTREAM\0");
+        let mut all = Vec::new();
+        loop { let n = s.read_u32().await.unwrap() as usize; if n == 0 { break; } let mut b = vec![0; n]; s.read_exact(&mut b).await.unwrap(); all.extend(b); }
+        s.write_all(if all.windows(7).any(|w| w == b"harmful") { b"stream: Test-Signature FOUND\0" } else { b"stream: OK\0" }).await.unwrap();
+    } });
+    at
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn the_virus_scanner_decides_and_its_absence_is_not_a_pass() {
+    let (on, gone) = (clamd().await, { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); l.local_addr().unwrap().to_string() });
+    let t = start_with("platform", 4, move |c| c.clamav = Some(on)).await;
+    let m = t.demo("manager").await;
+    let (c, ty) = (t.candidate(&m).await.to_string(), t.doc_type(m.org, "cv").await);
+    let f = [("ownerType", "candidates"), ("ownerId", c.as_str()), ("typeId", ty.as_str())];
+    assert_eq!(t.upload(&m, "/documents", &f, "cv.pdf", &pdf()).await.ok()["scanStatus"], "clean");
+    let mut bad = pdf(); bad.extend_from_slice(b"\n%harmful");
+    let r = t.upload(&m, "/documents", &f, "cv.pdf", &bad).await;
+    assert!(r.status == 422 && r.body.to_string().contains("malware"), "{} {}", r.status, r.body);
+    assert!(t.one::<String>("select details::text from audit_logs where action = 'document.infected' order by at desc limit 1").await.contains("Test-Signature"));
+    let t = start_with("platform", 4, move |c| c.clamav = Some(gone)).await;
+    let r = t.upload(&m, "/documents", &f, "cv.pdf", &pdf()).await.ok();
+    assert_eq!(r["scanStatus"], "quarantined", "{r}");
+    assert_eq!(t.post(&m, &format!("/documents/{}/access", r["id"].as_str().unwrap()), json!({})).await.status, 409);
 }

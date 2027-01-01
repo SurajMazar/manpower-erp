@@ -9,7 +9,7 @@ D="$PWD/.data/pg"; PORT=54331; RPORT=6391; REDIS="$PWD/.data/bin/redis-server"
 key() { openssl rand -base64 32; }
 ensure_env() {
   [ -f .env ] && return
-  sed "s|APP_DB_PASSWORD|$(openssl rand -hex 16)|; s|SYSTEM_DB_PASSWORD|$(openssl rand -hex 16)|; s|^DATA_KEYS=.*|DATA_KEYS=k1:$(key)|; s|^INDEX_KEY=.*|INDEX_KEY=$(key)|; s|^SIGNING_KEY=.*|SIGNING_KEY=$(key)|; s|^BACKUP_KEY=.*|BACKUP_KEY=$(key)|; s|^DEMO_PASSWORD=.*|DEMO_PASSWORD=Demo-$(openssl rand -hex 8)|" .env.example > .env
+  sed "s|APP_DB_PASSWORD|$(openssl rand -hex 16)|; s|SYSTEM_DB_PASSWORD|$(openssl rand -hex 16)|; s|^DATA_KEYS=.*|DATA_KEYS=k1:$(key)|; s|^INDEX_KEY=.*|INDEX_KEY=$(key)|; s|^SIGNING_KEY=.*|SIGNING_KEY=$(key)|; s|^DEMO_PASSWORD=.*|DEMO_PASSWORD=Demo-$(openssl rand -hex 8)|" .env.example > .env
   chmod 600 .env; echo "created .env"
 }
 pw() { sed -n "s|^$1=postgres://[a-z_]*:\([^@]*\)@.*|\1|p" .env; }
