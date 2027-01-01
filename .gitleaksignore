@@ -1,0 +1,3 @@
+# The invented password of an invented person in an automated test. Only these two lines are excused.
+69fad5a75604e8bf6a8294b4b2137ecea99ee6a7:apps/api/tests/security.rs:generic-api-key:159
+69fad5a75604e8bf6a8294b4b2137ecea99ee6a7:apps/api/tests/security.rs:generic-api-key:164

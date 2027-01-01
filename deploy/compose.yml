@@ -54,7 +54,8 @@ services:
   worker:
     <<: *api
     command: ["worker"]
-    healthcheck: { disable: true }
+    # It answers no requests. `up --wait` needs a check, and failed jobs are shown in /app/jobs.
+    healthcheck: { test: ["CMD-SHELL", "grep -q erp-api /proc/1/comm"], interval: 15s, timeout: 3s, retries: 3 }
     depends_on: { api: { condition: service_healthy } }
   # docker compose run --rm migrate. The only part that holds the owner's password.
   migrate:

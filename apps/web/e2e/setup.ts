@@ -31,17 +31,17 @@ setup("the administrator needs a second factor, then sets up mail", async ({ bro
   await page.getByLabel("Email").fill("admin@example.com");
   await page.getByLabel("Password").fill(env("DEMO_PASSWORD"));
   await page.getByRole("button", { name: "Sign in" }).click();
-  const code = page.getByLabel(/code/i).first();
+  const code = page.getByLabel("6-digit code");
   await expect(code).toBeVisible();
   // The password alone opens nothing.
   expect((await c.request.get("/api/v1/auth/me")).status()).toBe(401);
   const shown = page.locator("code");
-  if (await shown.count()) adminSecret.write((await shown.first().innerText()).replace(/\s/g, ""));
+  const first = (await shown.count()) > 0;
+  if (first) adminSecret.write((await shown.first().innerText()).replace(/\s/g, ""));
   await code.fill(totp(adminSecret.read()));
   await page.getByRole("button", { name: "Continue" }).click();
-  const saved = page.getByRole("checkbox");
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/code|second/i);
-  if (await saved.count() && !page.url().includes("/app")) { await saved.check(); await page.getByRole("button", { name: "Continue" }).click(); }
+  // A new second factor comes with recovery codes, which have to be confirmed as saved.
+  if (first) { await page.getByRole("checkbox").check(); await page.getByRole("button", { name: "Continue" }).click(); }
   await expect(page).toHaveURL(/\/app/);
   await mail(c.request);
   await c.storageState({ path: state("admin") });

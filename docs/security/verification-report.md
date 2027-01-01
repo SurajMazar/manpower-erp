@@ -31,6 +31,7 @@ Loading, error, offline, refused, very long names, keyboard only, the dialog for
 | Finished exports could not be opened after changing the storage | Each export remembers where it is | `storage_moves_are_verified_and_can_be_undone` |
 | Some wrong requests were answered with plain text instead of the usual error | One form for all errors | Unit test in `http.rs` |
 | Known problems in packages of the voice library | Newer versions | `pnpm audit` |
+| A release would have been taken back, because the worker had no health check | It has one | Smoke test in CI |
 | The voice engine would have come from a foreign server | It is served by the app | By hand |
 
 ## Not checked
