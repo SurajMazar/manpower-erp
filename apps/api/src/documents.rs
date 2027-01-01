@@ -316,7 +316,12 @@ pub async fn checklist(tx: &mut Tx, owner_type: &str, id: Uuid, subject: &str, c
       select c.code, coalesce(t.name, c.code) as name, t.id as type_id, coalesce(bool_or(d.status = 'verified' and (d.expires_on is null or d.expires_on >= current_date)), false) as done, count(d.id) as documents
       from codes c left join document_types t on t.code = c.code left join documents d on d.type_id = t.id and d.archived_at is null and ((d.owner_type = $1 and d.owner_id = $2)
         or ($1 = 'applications' and d.owner_type = 'candidates' and d.owner_id = (select candidate_id from applications where id = $2))
-        or ($1 = 'applications' and d.owner_type = 'passports' and d.owner_id in (select p.id from passports p join applications x on x.candidate_id = p.candidate_id where x.id = $2)))
+        or ($1 = 'applications' and d.owner_type = 'passports' and d.owner_id in (select p.id from passports p join applications x on x.candidate_id = p.candidate_id where x.id = $2))
+        or ($1 = 'applications' and d.owner_type = 'visas' and d.owner_id in (select id from visas where application_id = $2 and archived_at is null and status not in ('rejected','cancelled','expired')))
+        or ($1 = 'applications' and d.owner_type = 'contracts' and d.owner_id in (select id from contracts where application_id = $2 and archived_at is null and status not in ('superseded','cancelled')))
+        or ($1 = 'applications' and d.owner_type = 'travels' and d.owner_id in (select id from travels where application_id = $2 and archived_at is null and status not in ('no_show','cancelled')))
+        or ($1 = 'applications' and d.owner_type = 'trainings' and d.owner_id in (select id from trainings where application_id = $2 and archived_at is null and status not in ('failed','cancelled')))
+        or ($1 = 'applications' and d.owner_type = 'medicals' and d.owner_id in (select id from medicals where application_id = $2 and archived_at is null and status not in ('unfit','expired'))))
       group by c.code, t.name, t.id order by name", owner_type, id, subject, country)
 }
 pub async fn missing(tx: &mut Tx, owner_type: &str, id: Uuid, subject: &str, country: Option<&str>) -> Result<Vec<String>> {

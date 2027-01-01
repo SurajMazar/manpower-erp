@@ -77,6 +77,18 @@ async fn a_candidate_goes_from_application_to_departure() {
     let tv = t.post(&m, "/travels", json!({"application_id": a, "airline": "Example Air", "flight_no": "EX 101", "ticket_no": "T-1", "departs_at": at(3), "from_airport": "KTM", "to_airport": "DOH"})).await.id();
     assert_eq!(go("deployed").await.status, 409);
     t.post(&m, &format!("/travels/{tv}/transition"), json!({"to": "booked"})).await.ok();
+    // Nobody leaves without the papers the checklist names, neither through the workflow nor through the flight.
+    for r in [go("deployed").await, t.post(&m, &format!("/travels/{tv}/transition"), json!({"to": "departed"})).await] {
+        assert_eq!(r.status, 409);
+        for paper in ["Visa", "Air ticket", "Insurance policy", "Orientation certificate"] { assert!(r.body.to_string().contains(&format!("“{paper}” is missing")), "{paper}: {}", r.body); }
+        assert!(!r.body.to_string().contains("Signed contract"), "the file on the contract counts: {}", r.body);
+    }
+    t.verified(&m, &c, "visas", vs, "visa_copy").await;
+    t.verified(&m, &c, "travels", tv, "ticket").await;
+    t.verified(&m, &c, "applications", a, "orientation_certificate").await;
+    let r = go("deployed").await;
+    assert!(r.status == 409 && r.body.to_string().contains("Insurance policy") && !r.body.to_string().contains("Air ticket"), "{}", r.body);
+    t.verified(&m, &c, "applications", a, "insurance").await;
     t.post(&m, &format!("/travels/{tv}/transition"), json!({"to": "departed"})).await.ok();
     go("deployed").await.ok();
     let h = t.get(&m, &format!("/applications/{a}")).await.ok();

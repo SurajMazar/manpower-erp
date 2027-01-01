@@ -251,6 +251,7 @@ async fn stage_blockers(app: &App, tx: &mut Tx, id: Uuid, l: &Loaded, key: &str)
             out.push(format!("The verified document “{}” is missing", name.unwrap_or_else(|| c.clone())));
         }
     }
+    if s.kind == StageKind::Deployed { out.extend(papers_missing(tx, id, l).await?); }
     let def = app.resource("candidates")?;
     for f in &s.required_fields {
         let Some(f) = def.field(f) else { continue };
@@ -259,10 +260,16 @@ async fn stage_blockers(app: &App, tx: &mut Tx, id: Uuid, l: &Loaded, key: &str)
     }
     Ok(out)
 }
+/// The papers that the checklist for departures names. Nobody travels without them, whatever the workflow says.
+async fn papers_missing(tx: &mut Tx, id: Uuid, l: &Loaded) -> Result<Vec<String>> {
+    Ok(documents::missing(tx, "applications", id, "travels", Some(&l.country)).await?.into_iter().map(|n| format!("The verified document “{n}” is missing")).collect())
+}
 /// Used when a departure is confirmed: the strictest set, whatever the workflow says.
 pub async fn deployment_blockers(tx: &mut Tx, id: Uuid) -> Result<Vec<String>> {
     let l = load(tx, id).await?;
-    blockers(tx, id, &l, &[Gate::DemandApproved, Gate::CapacityAvailable, Gate::PassportValid, Gate::MedicalFit, Gate::VisaApproved, Gate::ContractSigned, Gate::TicketBooked]).await
+    let mut out = blockers(tx, id, &l, &[Gate::DemandApproved, Gate::CapacityAvailable, Gate::PassportValid, Gate::MedicalFit, Gate::VisaApproved, Gate::ContractSigned, Gate::TicketBooked]).await?;
+    out.extend(papers_missing(tx, id, &l).await?);
+    Ok(out)
 }
 async fn facts(tx: &mut Tx, l: &Loaded) -> Result<BTreeMap<String, String>> {
     let (gender, dob, exp, source): (String, chrono::NaiveDate, Option<i32>, Option<String>) = sqlx::query_as("select gender, date_of_birth, experience_years, source from candidates where id = $1").bind(l.candidate).fetch_one(&mut **tx).await?;
