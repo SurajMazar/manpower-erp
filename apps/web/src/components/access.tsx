@@ -1,0 +1,11 @@
+"use client";
+import { str, type Rec } from "@/lib/api";
+import { words } from "@/lib/format";
+import { useApi } from "@/lib/session";
+import type { Option } from "./ui";
+export const SCOPES: Option[] = [{ value: "own", label: "Only their own" }, { value: "assigned", label: "Assigned to them" }, { value: "department", label: "Their department" }, { value: "branch", label: "Their branch" }, { value: "org", label: "The whole company" }];
+export const scopeLabel = (s: unknown) => SCOPES.find((x) => x.value === s)?.label ?? words(s);
+export type Role = { id: string; name: string; description: string | null; is_builtin: boolean; parent_id: string | null; permissions: Record<string, string>; users: number };
+export const useRoles = () => useApi<{ items: Role[] }>("/roles");
+export const userTone = (s: unknown) => (s === "active" ? "ok" : s === "invited" ? "info" : "danger");
+export const roleNames = (r: Rec) => ((r.roles as string[] | undefined) ?? []).join(", ") || str("No role");

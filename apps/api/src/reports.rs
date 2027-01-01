@@ -2,7 +2,7 @@
 //! caller may see; the same scope rules apply to an export as to the screen.
 use crate::{ctx::*, documents, engine, error::{Error, Result, bad, conflict, field}, pdf, row, rows, storage};
 use axum::{Json, Router, extract::{Path, Query, State}, http::StatusCode, response::Response, routing::{get, post}};
-use chrono::{Datelike, NaiveDate, Utc};
+use chrono::{NaiveDate, Utc};
 use erp_domain::{calendar, money};
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use serde::{Deserialize, Serialize};
@@ -72,7 +72,12 @@ async fn run(State(app): State<App>, a: Auth, Path(name): Path<String>, Query(mu
 
 pub async fn build(app: &App, tx: &mut Tx, a: &Auth, name: &str, p: &Params) -> Result<Report> {
     let today = Utc::now().with_timezone(&chrono_tz::Asia::Kathmandu).date_naive();
-    let (from, to) = (p.from.unwrap_or_else(|| today.with_day(1).unwrap_or(today)), p.to.unwrap_or(today));
+    let to = p.to.unwrap_or(today);
+    // Without a start, a report covers the fiscal year so far, or the last year when none is set up.
+    let from = match p.from {
+        Some(d) => d,
+        None => sqlx::query_scalar("select starts_on from fiscal_years where $1 between starts_on and ends_on").bind(to).fetch_optional(&mut **tx).await?.unwrap_or(to - chrono::Duration::days(365)),
+    };
     if from > to { return field("from", "The start is after the end"); }
     if (to - from).num_days() > 3700 { return field("from", "Choose at most ten years"); }
     let ne = p.lang.as_deref() == Some("ne");
@@ -300,8 +305,8 @@ async fn download(State(app): State<App>, a: Auth, Path(t): Path<String>) -> Res
     let (id, session) = p.split_once('|').ok_or(Error::NotFound)?;
     if session != a.session.to_string() { return Err(Error::NotFound); }
     let mut tx = app.tx(a.org).await?;
-    let (key, name, format): (String, String, String) = sqlx::query_as("select storage_key, file_name, format from exports where id = $1::uuid and user_id = $2 and status = 'done' and expires_at > now()").bind(id).bind(a.user).fetch_one(&mut *tx).await?;
-    let (_, st) = storage::active(&app, a.org).await?;
+    let (key, name, format, place): (String, String, String, Uuid) = sqlx::query_as("select storage_key, file_name, format, provider_id from exports where id = $1::uuid and user_id = $2 and status = 'done' and expires_at > now()").bind(id).bind(a.user).fetch_one(&mut *tx).await?;
+    let st = storage::provider(&app, a.org, place).await?;
     let mime = match format.as_str() { "csv" => "text/csv; charset=utf-8", "pdf" => "application/pdf", _ => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
     Ok(documents::serve(st.download(&key).await?, mime, &name, true))
 }
@@ -319,13 +324,14 @@ pub async fn run_export(app: &App, org: Uuid, id: Uuid) -> anyhow::Result<()> {
         drop(tx);
         let bytes = write(&r, &o, &format, p.calendar.as_deref().unwrap_or("both"), &a.name).await?;
         let key = format!("exports/{}", Uuid::new_v4());
-        storage::active(app, org).await?.1.upload(&key, bytes).await?;
+        let (place, st) = storage::active(app, org).await?;
+        st.upload(&key, bytes).await?;
         let name = format!("{}-{}.{format}", engine::slug(&report.replace("list:", "")), Utc::now().format("%Y-%m-%d"));
-        Ok::<_, Error>((key, name, r.rows.len()))
+        Ok::<_, Error>((key, place, name, r.rows.len()))
     };
     match work.await {
-        Ok((key, name, n)) => {
-            sqlx::query("update exports set status = 'done', storage_key = $2, file_name = $3, rows = $4, expires_at = now() + interval '24 hours' where id = $1").bind(id).bind(key).bind(&name).bind(n as i32).execute(&app.sys).await?;
+        Ok((key, place, name, n)) => {
+            sqlx::query("update exports set status = 'done', storage_key = $2, file_name = $3, rows = $4, provider_id = $5, expires_at = now() + interval '24 hours' where id = $1").bind(id).bind(key).bind(&name).bind(n as i32).bind(place).execute(&app.sys).await?;
             let mut tx = app.tx(org).await.map_err(e)?;
             notify(&mut tx, org, Notice { event: "export_ready", category: "system", title: format!("Your export {name} is ready"), link: "/app/exports".into(), permission: None, users: vec![user], branch: None, key: format!("export:{id}") }).await.map_err(e)?;
             tx.commit().await?;

@@ -1,0 +1,11 @@
+"use client";
+import { useState } from "react";
+import { useT } from "@/components/portal";
+import { api, str, type Rec } from "@/lib/api";
+import { time, words } from "@/lib/format";
+import { Badge, Button, Empty, Field, Input, Loaded, Note, PageHeader, Panel, Sheet, Textarea } from "@/components/ui";
+import { useApi, useForm, useMe } from "@/lib/session";
+export default function Tickets() {
+  const q = useApi<{ items: Rec[] }>("/portal/tickets"), t = useT(), { view } = useMe(), [add, setAdd] = useState(false), f = useForm({ subject: "", message: "" }, (v) => api("POST", "/portal/tickets", v), t("Your question was sent", "तपाईंको प्रश्न पठाइयो"), () => { setAdd(false); f.setV({ subject: "", message: "" }); });
+  return <><PageHeader title={t("Ask the office", "कार्यालयलाई सोध्नुहोस्")} actions={<Button look="primary" onClick={() => setAdd(true)}>{t("New question", "नयाँ प्रश्न")}</Button>} /><Panel flush><Loaded q={q}>{(d) => d.items.length ? <ul className="divide-y">{d.items.map((x) => <li key={str(x.id)} className="px-4 py-4"><p className="font-medium [overflow-wrap:anywhere]">{str(x.subject)} <Badge tone={x.status === "open" ? "info" : "ok"}>{words(x.status)}</Badge></p><p className="text-sm text-muted">{str(x.number)} · {time(x.created_at, view)}</p><p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">{str(x.body)}</p>{x.reply ? <div className="mt-3 rounded-md bg-surface-2 p-3"><p className="text-sm font-medium">{t("Answer from the office", "कार्यालयको जवाफ")}</p><p className="whitespace-pre-line [overflow-wrap:anywhere]">{str(x.reply)}</p></div> : null}</li>)}</ul> : <Empty title={t("No questions yet", "अहिलेसम्म प्रश्न छैन")} />}</Loaded></Panel><Sheet open={add} onClose={() => setAdd(false)} title={t("New question", "नयाँ प्रश्न")}><form className="grid gap-4" onSubmit={(e) => void f.submit(e)}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label={t("Subject", "विषय")} required error={f.errors.subject}><Input value={f.v.subject} onChange={(e) => f.set("subject", e.target.value)} /></Field><Field label={t("Message", "सन्देश")} required error={f.errors.message}><Textarea rows={6} value={f.v.message} onChange={(e) => f.set("message", e.target.value)} /></Field><Button type="submit" look="primary" busy={f.busy}>{t("Send", "पठाउनुहोस्")}</Button></form></Sheet></>;
+}

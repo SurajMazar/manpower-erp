@@ -339,10 +339,11 @@ async fn lookup(State(app): State<App>, a: Auth, Path(name): Path<String>, Query
         "applications" => { a.require("application.view")?; rows!(&mut tx, format!("select t.id, t.number || ' · ' || c.full_name || ' · ' || v.title as label from applications t join candidates c on c.id = t.candidate_id join vacancies v on v.id = t.vacancy_id where {} and (t.number ilike $1 or c.full_name ilike $1) order by t.created_at desc limit 20", a.scope_sql("application.view", "t")), q)? }
         "passports" => { a.require("passport.view")?; rows!(&mut tx, format!("select t.id, t.number || ' · ' || t.holder_name as label from passports t where {} and (t.number ilike $1 or t.holder_name ilike $1) order by t.created_at desc limit 20", a.scope_sql("passport.view", "t")), q)? }
         "accounts" => { a.require("accounting.view")?; rows!(&mut tx, "select id, code || ' · ' || name as label, role, class from accounts where not is_group and is_active and (code ilike $1 or name ilike $1) order by code limit 50", q)? }
+        "document_types" => rows!(&mut tx, "select id, name as label, code, has_expiry from document_types where archived_at is null and name ilike $1 order by name limit 200", q)?,
         n => {
             let d = app.resource(n)?;
             // Names of branches and similar set-up data are needed to fill in forms.
-            let open = ["branches", "departments", "cost_centres", "storage_locations", "document_types"].contains(&d.name);
+            let open = ["branches", "departments", "cost_centres", "storage_locations"].contains(&d.name);
             if !open { a.require(&perm(d, "view"))?; }
             let scope = if open && !a.can(&perm(d, "view")) { "true".into() } else { a.scope_sql(&perm(d, "view"), "t") };
             rows!(&mut tx, format!("select t.id, coalesce(t.number || ' · ', '') || t.{0} as label, t.branch_id from {1} t where {scope} and t.archived_at is null and (t.{0} ilike $1 or t.number ilike $1) order by t.{0} limit 20", d.title, d.name), q)?

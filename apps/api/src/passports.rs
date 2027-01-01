@@ -24,7 +24,7 @@ async fn seen(tx: &mut Tx, a: &Auth, p: &str, id: Uuid) -> Result<()> { a.requir
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ListQ { #[serde(default)] q: String, #[serde(default)] page: i64, state: Option<String>, status: Option<String>, branch_id: Option<Uuid>, location_id: Option<Uuid>, candidate_id: Option<Uuid>, expiring: Option<bool> }
+struct ListQ { #[serde(default)] q: String, #[serde(default)] page: i64, state: Option<String>, status: Option<String>, branch_id: Option<Uuid>, location_id: Option<Uuid>, candidate_id: Option<Uuid>, expiring: Option<bool>, unplaced: Option<bool> }
 async fn list(State(app): State<App>, a: Auth, Query(q): Query<ListQ>) -> Result<Json<Value>> {
     a.require("passport.view")?;
     let mut tx = app.tx(a.org).await?;
@@ -32,8 +32,8 @@ async fn list(State(app): State<App>, a: Auth, Query(q): Query<ListQ>) -> Result
     // A complete passport number is found through its keyed hash; parts of a number cannot be searched.
     let hash = if s.len() >= 6 { crypto::passport_index(&app.cfg, s)? } else { vec![] };
     let wh = format!("where t.archived_at is null and {} and ($1 = '' or t.number ilike $1 || '%' or t.holder_name ilike '%' || $1 || '%' or c.full_name ilike '%' || $1 || '%' or t.number_hash = $2) and ($3::text is null or t.custody_state = $3) and ($4::text is null or t.status = $4) and ($5::uuid is null or coalesce(t.custody_branch_id, t.branch_id) = $5) and ($6::uuid is null or t.location_id = $6) and ($7::uuid is null or t.candidate_id = $7) and (not $8 or t.expires_on < current_date + interval '6 months')", scope(&a, "passport.view"));
-    let items = rows!(&mut tx, format!("select {COLS} from {JOIN} {wh} order by t.created_at desc limit 50 offset {}", (page - 1) * 50), s, &hash, &q.state, &q.status, q.branch_id, q.location_id, q.candidate_id, q.expiring.unwrap_or(false))?;
-    let total = row!(&mut tx, format!("select count(*) as n from {JOIN} {wh}"), s, &hash, &q.state, &q.status, q.branch_id, q.location_id, q.candidate_id, q.expiring.unwrap_or(false))?;
+    let items = rows!(&mut tx, format!("select {COLS} from {JOIN} {wh} order by t.created_at desc limit 50 offset {}", (page - 1) * 50), s, &hash, &q.state, &q.status, q.branch_id, q.location_id, q.candidate_id, q.expiring.unwrap_or(false), q.unplaced.unwrap_or(false))?;
+    let total = row!(&mut tx, format!("select count(*) as n from {JOIN} {wh}"), s, &hash, &q.state, &q.status, q.branch_id, q.location_id, q.candidate_id, q.expiring.unwrap_or(false), q.unplaced.unwrap_or(false))?;
     Ok(Json(json!({"items": items, "total": total["n"], "page": page, "pageSize": 50})))
 }
 async fn summary(State(app): State<App>, a: Auth) -> Result<Json<Value>> {
@@ -51,7 +51,7 @@ struct New {
 }
 fn check_details(number: &str, name: &str, country: &str, issued: NaiveDate, expires: NaiveDate) -> Result<String> {
     let n = crypto::normal_passport(number);
-    if !(6..=12).contains(&n.len()) || number.chars().any(|c| !c.is_ascii_alphanumeric() && !" -".contains(c)) { return field("number", "Enter 6 to 12 letters and digits"); }
+    if !(6..=12).contains(&n.len()) || number.chars().any(|c| !c.is_ascii_alphanumeric() && !" -".contains(c)) { return field("number", "Enter 6 to 12 letters and digits and (not $9 or (t.custody_state = 'in_office' and t.location_id is null))"); }
     if name.trim().is_empty() || name.chars().count() > 200 { return field("holderName", "Enter the name printed in the passport"); }
     if country.len() != 2 || !country.chars().all(|c| c.is_ascii_uppercase()) { return field("issuingCountry", "Choose the issuing country"); }
     if issued > Utc::now().date_naive() { return field("issuedOn", "The issue date is in the future"); }

@@ -1,7 +1,7 @@
 //! Services around the records: email, mailbox, storage, exports, schedules, settings, themes, sign-on.
 //! External services are local stand-ins that speak the same protocol; nothing leaves this computer.
 mod common;
-use axum::{Json, Router, extract::{Path, Query, State}, http::{HeaderMap, Method, StatusCode, header}, response::IntoResponse, routing::{any, get, post}};
+use axum::{Json, Router, extract::{Path, State}, http::{HeaderMap, Method, StatusCode, header}, response::IntoResponse, routing::{any, get, post}};
 use common::*;
 use std::{collections::HashMap, sync::{Arc, Mutex}, time::Duration};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -74,7 +74,7 @@ async fn exports_are_private_files_with_safe_cells() {
         assert_eq!(state().await["status"], "done", "{report} {format}: {}", state().await);
         let url = t.post(u, &format!("/exports/{id}/access"), Value::Null).await.ok()["url"].as_str().unwrap().split("/api/v1").nth(1).unwrap().to_string();
         let f = t.get(u, &url).await;
-        assert!(f.bytes.starts_with(magic.as_bytes()) || format == "csv", "{report} {format}");
+        assert!(f.bytes.starts_with(magic.as_bytes()) || format == "csv", "{report} {format}: {} {}", f.status, String::from_utf8_lossy(&f.bytes[..f.bytes.len().min(300)]));
         if format == "csv" { let s = String::from_utf8_lossy(&f.bytes).to_string(); assert!(s.contains("'=HYPERLINK") && !s.contains(",=HYPERLINK"), "{s}"); }
         assert_eq!(t.post(&r, &format!("/exports/{id}/access"), Value::Null).await.status, 404);
     }
@@ -103,6 +103,11 @@ async fn storage_moves_are_verified_and_can_be_undone() {
     let target = t.post(&admin, "/storage/providers", json!({"name": "Bucket", "kind": "s3", "bucket": "erp", "region": "auto", "endpoint": url, "accessKeyId": "AK", "secret": "s3-secret-9"})).await.id();
     assert!(!t.get(&admin, "/storage/providers").await.ok().to_string().contains("s3-secret-9"));
     t.post(&admin, &format!("/storage/providers/{target}/test"), Value::Null).await.ok();
+    // A finished export has to open after the switch as well: it stays where it was written.
+    let x = t.post(&m, "/exports", json!({"report": "list:candidates", "format": "csv", "params": {}})).await.id();
+    until(&t, "the export", async || t.get(&m, "/exports").await.ok()["items"].as_array().unwrap().iter().any(|e| e["id"] == x.to_string() && e["status"] == "done")).await;
+    let export = async || { let u = t.post(&m, &format!("/exports/{x}/access"), Value::Null).await.ok()["url"].as_str().unwrap().split("/api/v1").nth(1).unwrap().to_string(); t.get(&m, &u).await.status };
+    assert_eq!(export().await, 200);
     let pair = json!({"sourceId": source, "targetId": target});
     assert!(t.post(&admin, "/storage/migrations/preview", pair.clone()).await.ok()["files"].as_i64().unwrap() >= 1);
     let id = t.post(&admin, "/storage/migrations", pair).await.id();
@@ -112,6 +117,7 @@ async fn storage_moves_are_verified_and_can_be_undone() {
     assert_eq!(state().await["status"], "verified", "{}", state().await);
     t.post(&admin, &format!("/storage/migrations/{id}/switch"), Value::Null).await.ok();
     assert_eq!(open().await.bytes, first, "the same file from the new place");
+    assert_eq!(export().await, 200, "an export from before the switch");
     bucket.lock().unwrap().clear();
     assert!(open().await.status >= 400);
     t.post(&admin, &format!("/storage/migrations/{id}/rollback"), Value::Null).await.ok();

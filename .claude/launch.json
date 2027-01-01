@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "sh scripts/services.sh start && exec cargo run -p erp-api -- serve --with-worker"], "port": 3210 },
+    { "name": "web", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "PATH=$HOME/.nvm/versions/node/v24.22.3/bin:$PATH exec pnpm --filter @erp/web dev"], "port": 3220 }
+  ]
+}
