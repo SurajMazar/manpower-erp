@@ -1,6 +1,7 @@
+# Node stays on its LTS line and Rust on the version in rust-toolchain.toml. Change those by hand, in all places at once.
 version: 2
 updates:
   - { package-ecosystem: cargo, directories: ["/", "/apps/desktop/src-tauri"], schedule: { interval: weekly }, groups: { rust: { update-types: [minor, patch] } } }
-  - { package-ecosystem: npm, directory: "/", schedule: { interval: weekly }, groups: { web: { update-types: [minor, patch] } } }
+  - { package-ecosystem: npm, directory: "/", schedule: { interval: weekly }, groups: { web: { update-types: [minor, patch] } }, ignore: [{ dependency-name: "@types/node", update-types: ["version-update:semver-major"] }, { dependency-name: typescript, update-types: ["version-update:semver-major"] }] }
   - { package-ecosystem: github-actions, directory: "/", schedule: { interval: weekly }, groups: { actions: { patterns: ["*"] } } }
-  - { package-ecosystem: docker, directory: "/deploy", schedule: { interval: weekly } }
+  - { package-ecosystem: docker, directory: "/deploy", schedule: { interval: weekly }, ignore: [{ dependency-name: node, update-types: ["version-update:semver-major"] }, { dependency-name: rust }] }

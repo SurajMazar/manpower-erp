@@ -34,6 +34,11 @@ Loading, error, offline, refused, very long names, keyboard only, the dialog for
 | A release would have been taken back, because the worker had no health check | It has one | Smoke test in CI |
 | The voice engine would have come from a foreign server | It is served by the app | By hand |
 
+## Code scanning (CodeQL)
+
+The first scan gave 17 alerts. Each place was read; none is a hole. Eleven are fixed values in tests, which are not part of the program. Four are
+JSON that is read into fixed structures which refuse unknown fields. Two were harmless and were written differently.
+
 ## Not checked
 
 Real Gmail, S3, GCS, ClamAV, CAPTCHA and identity providers. Load and failure of the server under many users. Windows beyond building. Restoring at a second place. A release to a real server.

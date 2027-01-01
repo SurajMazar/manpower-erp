@@ -38,7 +38,7 @@ export async function api<T = { id: string }>(request: APIRequestContext, method
 export async function pick(page: Page, label: string | RegExp, text: string) {
   await page.getByRole("combobox", { name: label }).first().click();
   await page.keyboard.type(text);
-  await page.getByRole("option", { name: new RegExp(text.replace(/[()]/g, "\\$&"), "i") }).first().click();
+  await page.getByRole("option", { name: new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "i") }).first().click();
 }
 
 /** The newest message to this address, as plain text. */
