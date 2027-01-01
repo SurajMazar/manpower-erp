@@ -1,6 +1,7 @@
 {
   "name": "@erp/web",
   "private": true,
+  "sideEffects": ["**/*.css"],
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -27,10 +28,8 @@
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
     "kokoro-js": "^1.2.1",
-    "lucide-react": "^1.97.0",
     "nepali-date-converter": "^3.4.2",
     "next": "^16.5.3",
-    "radix-ui": "^1.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

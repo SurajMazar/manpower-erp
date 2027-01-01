@@ -1,52 +1,77 @@
 # Design system
 
-Direction: a calm working tool. Dense tables, quiet surfaces, one brand colour, no decorative gradients.
+**Ink and paper.** The office this is for works with passports, stamps, receipts and ledgers, so the interface borrows their order: ink blue for
+action, stamp red for what is late, marigold for what waits, paper tones behind white sheets. It is made for people who look at it eight hours a day.
 
-## Colour tokens
+Everything visible is built on [Ant Design](https://ant.design) 6. There is no second component library.
 
-Defined once in `apps/web/src/app/globals.css` as CSS variables, overridden by the published theme.
+## Where things are
 
-| Token | Use |
+| Folder in `apps/web/src` | Holds |
 | --- | --- |
-| `--bg`, `--surface`, `--surface-2` | Page, panel, inset or hovered row |
-| `--border`, `--border-strong` | Dividers, control outlines (3:1 against surface) |
-| `--text`, `--text-muted` | Body, secondary (both at least 4.5:1) |
-| `--primary`, `--on-primary`, `--primary-soft` | Main action, selection |
-| `--accent` | Highlights on the public website |
-| `--ok`, `--warn`, `--danger`, `--info` and `-soft` forms | Status, always with a word, never colour alone |
+| `design-system/tokens` | Every fixed value: colours, the five legs, sizes, density, motion, layers |
+| `design-system/theme` | Brand colours to tokens, tokens to Ant Design, and the only `ConfigProvider` |
+| `design-system/components` | Our components, composed from Ant Design. Screens use Ant Design directly only where it fits as it is |
+| `design-system/patterns` | Things of this trade: journey line, board, passport booklet, boarding pass, meter |
+| `features/<area>` | The screens. Files under `app/` only name them |
 
-Modes: light, dark, high contrast. The theme editor refuses colours that fail 4.5:1 against their text.
+## Colour
 
-## Type, space, shape
+A theme is a small, checked set of values (`theme/theme.ts`), never free CSS. The API refuses colour pairs under 4.5:1. Order of precedence: what a
+person chose, then what the office published, then the defaults. The choice sits in a cookie so that the first picture is already right.
 
-- Inter for Latin, Noto Sans Devanagari for Nepali. Sizes 12, 13, 14 (base), 16, 20, 26. Figures in tables use tabular numerals.
-- Spacing scale: 4, 8, 12, 16, 24, 32, 48 px. Row height 36 px compact, 44 px comfortable.
-- Radius token `--radius` (default 6 px). Shadows only on floating layers.
+- **Meaning:** green is settled, amber waits, red is late or refused, blue is running, grey is over. Always with a word.
+- **The five legs** (register, select, medical, visa, travel) keep their colour on every screen: board, journey line, lists, portal.
+- **Charts** use two series at most, chosen to stay apart for colour-blind readers, and have a table beside them.
 
-## Breakpoints
+## Type and measure
 
-| Width | Behaviour |
+IBM Plex Sans with its Devanagari, and Plex Mono for numbers, references and money. Sizes 12, 13, 14, 16, 20, 26 (34 on the website). Spacing 4, 8, 12,
+16, 20, 24, 32, 40, 48. Corners 4 px. Shadows only on what floats. Table rows 32, 40 or 46 px, by personal choice.
+
+## Finding one's way
+
+A narrow rail holds the kinds of work (Today, People, Employers, Papers, Money, Office, Admin), the panel beside it the pages of one kind. Both show only
+what the person may open. ⌘K searches records, pages and actions. On a phone the four most used places and the menu sit at the bottom.
+
+| Width | What changes |
 | --- | --- |
-| ≥ 1280 | Sidebar expanded, filters inline, detail in two columns |
-| 1024–1279 | Sidebar collapses to icons |
-| 768–1023 | Sidebar becomes a sheet, single-column detail |
-| < 768 | Tables become stacked records, primary action stays reachable, forms full width |
+| from 1536 | Side columns beside registers |
+| from 1280 | Panel open unless folded by hand |
+| from 768 | Panel folds away; long tables scroll inside themselves, the page never does |
+| below 768 | Tables become lists, sheets fill the screen, controls are 44 px high |
 
-## Component inventory
+## Which component for what
 
-Button, IconButton, Field, Input, Textarea, Select, Combobox (record picker), Checkbox, Switch, DateField
-(AD with BS shown), MoneyField, FileDrop, Badge, StatusBadge, Table (stacks on mobile), Pagination, FilterBar,
-Dialog, Sheet, ConfirmDialog, Menu, Tabs, Tooltip, Toast, Skeleton, EmptyState, ErrorState, DeniedState,
-PageHeader, Breadcrumbs, Timeline, KeyValue, StatTile, CommandPalette.
+| Task | Use |
+| --- | --- |
+| Records | `Table` with `useLayout` (columns, order, width and density are kept per person) |
+| Reading one record | `KeyValue`; history as a timeline |
+| Create or edit without losing the list | `Sheet`. Long entries get a page of their own |
+| A decision | `confirm({ title, action, danger, reason })`. It names the effect. Never `window.confirm` |
+| A date | `DateInput` and `DateRange`, in AD or BS. Stored as AD. Nothing else converts dates |
+| Money | `money()`, from the strings of the API. The interface adds up with whole paisa only to show a difference; the API decides |
+| A short message | `toast()`. There is no second way |
 
-## Interaction conventions
+Write in the words of the office. A button says what happens, and the message afterwards uses the same verb.
 
-- Create and edit open in a sheet; destructive or irreversible actions use a confirm dialog that names the effect.
-- An action's label stays the same from button to toast: “Dispatch passport” → “Passport dispatched”.
-- Motion is 120–200 ms on opacity and transform only, and is removed under reduced-motion.
-- Buttons the user may not use are not shown; a page they may not open says which permission is missing.
+## Nothing typed is lost
 
-## Accessibility
+`useForm` marks a page as unsaved. `LeaveGuard` asks before a link leaves it, sheets ask before they close, the browser asks before the tab closes.
+New candidates and vouchers are kept as drafts on the server, also when the person leaves at once.
 
-Target WCAG 2.2 AA: visible focus ring, labelled controls, errors linked with `aria-describedby` and
-announced, 24 px minimum targets, skip link, landmarks, text resizable to 200 %.
+## Checks
+
+| File | Checks |
+| --- | --- |
+| `e2e/layout.spec.ts` | 23 screens at 1440, 1024, 768, 390 and 360: no sideways scrolling, one title, no errors, axe (WCAG 2.2 AA) |
+| `e2e/visual.spec.ts` | Ten screens against pictures. Text is drawn differently on each system, so it runs on macOS only, not in CI |
+| `e2e/leave.spec.ts` | Unsaved entries and drafts |
+
+After an intended change: `pnpm --filter @erp/web exec playwright test visual --update-snapshots`, then look at the new pictures before committing.
+
+## Known limits
+
+- Ant Design's "more" button for tabs that do not fit lacks a role that axe expects. The tabs themselves work with the keyboard.
+- The menus of the staff app and the steps of the second factor are in English.
+- The page editor works with sections in a list, not with free placement.

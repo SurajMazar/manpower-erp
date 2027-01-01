@@ -35,9 +35,9 @@ export function useAct() {
   return { act, busy, refresh };
 }
 /** Form state with errors from the server placed at their fields. */
-export function useForm<V extends Rec>(initial: V, send: (v: V) => Promise<unknown>, done?: string, after?: (r: unknown) => void) {
+export function useForm<V extends Rec>(initial: V, send: (v: V) => Promise<unknown>, done?: string, after?: (r: unknown) => void, draft = false) {
   const qc = useQueryClient(); const [v, write] = useState<V>(initial), [errors, setErrors] = useState<Record<string, string>>({}), [error, setError] = useState(""), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
-  useGuard(dirty);
+  useGuard(dirty && !draft); // a form that keeps its own draft loses nothing
   const setV = useCallback((n: V | ((o: V) => V)) => { setDirty(true); write(n); }, []);
   const set = useCallback((k: keyof V & string, x: unknown) => { setV((o) => ({ ...o, [k]: x })); setErrors((e) => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n; }); }, [setV]);
   const submit = async () => {

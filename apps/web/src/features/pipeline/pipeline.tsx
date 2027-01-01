@@ -15,7 +15,7 @@ import { useApi, useForm, useMe, useMeta } from "@/lib/session";
 
 type Col = { key: string; name: string; kind: string; leg?: string; count: number; cards: Rec[] };
 type BoardData = { columns: Col[]; version?: string; versions: { id: string; label: string; applications: number }[]; moves: { from: string; to: string; label: string; requires_approval?: boolean }[] };
-const END = ["rejected", "withdrawn"], days = (x: unknown) => Math.max(0, Math.floor((Date.now() - Date.parse(str(x))) / 864e5)), since = (x: unknown) => { const n = days(x); return n ? `${n} ${n === 1 ? "day" : "days"} here` : "here since today"; };
+const END = ["rejected", "withdrawn"], days = (x: unknown) => Math.max(0, Math.floor((Date.now() - Date.parse(str(x))) / 864e5)), since = (x: unknown) => { const n = days(x); return n ? `${n} ${n === 1 ? "day" : "days"} here` : "new today"; };
 export function PipelinePage() {
   const params = useSearchParams(), router = useRouter(), { can, view } = useMe(), countries = useMeta().data?.countries, qc = useQueryClient(), p = Object.fromEntries(params.entries()), list = p.view === "list" || !!p.overdue || !!p.q || !!p.stage;
   const [text, setText] = useState(p.q ?? ""), [add, setAdd] = useState(!!p.candidate), [ended, setEnded] = useState(false);

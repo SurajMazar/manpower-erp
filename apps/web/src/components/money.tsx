@@ -1,6 +1,6 @@
 "use client";
 import { Plus, Trash2 } from "@/design-system/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, str, type Rec } from "@/lib/api";
 import { money, today } from "@/lib/format";
 import { useApi, useForm, useMe, useMeta } from "@/lib/session";
@@ -27,13 +27,14 @@ export function VoucherForm({ voucher, done, cancel }: { voucher?: Rec; done: (i
     const lines = v.lines.filter((l) => l.accountId || l.debit || l.credit).map((l) => ({ accountId: l.accountId, debit: l.debit || "0", credit: l.credit || "0", ...(l.description ? { description: l.description } : {}), ...(l.partyType && l.partyId ? { partyType: l.partyType, partyId: l.partyId } : {}), ...(l.costCentreId ? { costCentreId: l.costCentreId } : {}) }));
     const body = { type: v.type, date: v.date, narration: v.narration, reference: v.reference || null, lines, ...(voucher ? { version: voucher.version } : {}) };
     return api(voucher ? "PUT" : "POST", voucher ? `/accounting/vouchers/${str(voucher.id)}` : "/accounting/vouchers", body);
-  }, voucher ? "Voucher saved" : "Draft voucher created", (r) => { if (!voucher) void api("DELETE", "/drafts/voucher").catch(() => null); done(str((r as Rec | null)?.id) || str(voucher?.id)); });
+  }, voucher ? "Voucher saved" : "Draft voucher created", (r) => { late.current = null; if (!voucher) void api("DELETE", "/drafts/voucher").catch(() => null); done(str((r as Rec | null)?.id) || str(voucher?.id)); }, !voucher);
   const sum = useMemo(() => ({ d: f.v.lines.reduce((a, l) => a + cents(l.debit), 0n), c: f.v.lines.reduce((a, l) => a + cents(l.credit), 0n) }), [f.v.lines]), diff = sum.d - sum.c;
   const line = (k: number, n: Partial<Line>) => f.set("lines", f.v.lines.map((l) => (l.key === k ? { ...l, ...n } : l)));
   // A new voucher is kept on the server while it is written; the local copy follows once.
-  const kept = useApi<{ body: Partial<Values> | null }>(voucher ? null : "/drafts/voucher", { stale: Infinity }), [ready, setReady] = useState(!!voucher), [saved, setSaved] = useState(false), { setV } = f, typed = f.v.lines.some((l) => l.accountId || l.debit || l.credit) || !!f.v.narration;
+  const kept = useApi<{ body: Partial<Values> | null }>(voucher ? null : "/drafts/voucher", { stale: Infinity }), [ready, setReady] = useState(!!voucher), [saved, setSaved] = useState(false), { setV } = f, late = useRef<(() => Promise<unknown>) | null>(null), typed = f.v.lines.some((l) => l.accountId || l.debit || l.credit) || !!f.v.narration;
   useEffect(() => { if (ready || kept.isPending) return; const b = kept.data?.body; if (b?.lines?.length) { setV((o) => ({ ...o, ...b })); setSaved(true); } setReady(true); }, [kept.isPending, kept.data, ready, setV]);
-  useEffect(() => { if (voucher || !ready || !typed) return; const t = setTimeout(() => { void api("PUT", "/drafts/voucher", f.v).then(() => setSaved(true), () => null); }, 1500); return () => clearTimeout(t); }, [f.v, voucher, ready, typed]);
+  useEffect(() => { if (voucher || !ready || !typed) return; const keep = () => { late.current = null; return api("PUT", "/drafts/voucher", f.v).then(() => setSaved(true), () => null); }; late.current = keep; const t = setTimeout(() => void keep(), 1500); return () => clearTimeout(t); }, [f.v, voucher, ready, typed]);
+  useEffect(() => () => { void late.current?.(); }, []); // leaving at once still keeps the last words
   const add = () => { const key = Math.max(...f.v.lines.map((l) => l.key)) + 1, need = diff < 0n ? { debit: fromCents(-diff) } : diff > 0n ? { credit: fromCents(diff) } : {}; f.set("lines", [...f.v.lines, { ...blank(key), ...need }]); };
   const shape = "lg:grid-cols-[minmax(0,2.4fr)_minmax(0,1.5fr)_9.5rem_9.5rem_2.25rem]";
   return <Form className="grid gap-5" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.errors.lines ?? f.error}</Note>}

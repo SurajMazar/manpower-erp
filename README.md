@@ -4,7 +4,7 @@ Software for manpower consultancies in Nepal that send people to work abroad: ca
 government approval, recruitment, visas, departure, welfare, and double-entry accounting with the Nepali calendar. It has a staff app, a website with
 vacancies, a portal for candidates, and a desktop app.
 
-![Dashboard](docs/images/dashboard.webp)
+![The home screen](docs/images/dashboard.webp)
 
 | | |
 | --- | --- |
@@ -46,7 +46,7 @@ Open <http://localhost:3220>. Accounts and server setup: [docs/deployment.md](do
 
 ## Made of
 
-Rust (Axum, SQLx, Tokio), PostgreSQL 16, Redis, Next.js 16 with React 19 and Tailwind 4, Tauri 2.
+Rust (Axum, SQLx, Tokio), PostgreSQL 16, Redis, Next.js 16 with React 19, Ant Design 6 and Tailwind 4, Tauri 2. How the interface is built: [docs/design/design-system.md](docs/design/design-system.md).
 
 | Command | Does |
 | --- | --- |

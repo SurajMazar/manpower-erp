@@ -15,6 +15,8 @@ import { useLive } from "./live";
 import { isEntry, useNav, where, type Space } from "./nav";
 import { Notes } from "./notes";
 import { Palette } from "./palette";
+import { useMedia } from "@/design-system/hooks/use-media";
+import { LeaveGuard } from "./leave";
 import { forget, useRecent } from "./recent";
 
 export async function signOut(to: string) { forget(); try { await api("POST", "/auth/logout"); } catch { /* the session is gone either way */ } location.assign(to); }
@@ -34,16 +36,16 @@ function Today() { const { view } = useMe(), d = today(), other = bsLong(d, view
 
 const PANEL = "nav-panel";
 export function Shell({ children, logo }: { children: ReactNode; logo: boolean }) {
-  const { me } = useMe(), nav = useNav(), path = usePathname(), here = useRecent((s) => s.here), { look, setLook, dark } = useLook(), { act } = useAct(), live = useLive();
-  const [find, setFind] = useState(false), [menu, setMenu] = useState(false), [wide, setWide] = useState(true), [picked, setPicked] = useState<string>(), at = where(path, nav.spaces), shown = nav.spaces.find((s) => s.key === picked) ?? at.space;
-  useEffect(() => { setWide(localStorage.getItem(PANEL) !== "off"); useRecent.getState().load(); }, []);
+  const { me, can } = useMe(), nav = useNav(), path = usePathname(), here = useRecent((s) => s.here), { look, setLook, dark } = useLook(), { act } = useAct(), live = useLive();
+  const [find, setFind] = useState(false), [menu, setMenu] = useState(false), [kept, setKept] = useState<string | null>(null), roomy = useMedia("(min-width: 1280px)"), wide = kept ? kept === "on" : roomy, [picked, setPicked] = useState<string>(), at = where(path, nav.spaces), shown = nav.spaces.find((s) => s.key === picked) ?? at.space;
+  useEffect(() => { setKept(localStorage.getItem(PANEL)); useRecent.getState().load(); }, []);
   useEffect(() => { setMenu(false); setPicked(undefined); }, [path]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFind((o) => !o); } }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
   useEffect(() => { const off = () => toast("You are offline. Changes cannot be saved", "danger"), on = () => toast("You are online again"); addEventListener("offline", off); addEventListener("online", on); return () => { removeEventListener("offline", off); removeEventListener("online", on); }; }, []);
   const save = (n: { locale?: "en" | "ne"; mode?: "light" | "dark" }) => { if (n.mode) setLook({ mode: n.mode }); void act(() => api("PUT", "/account/preferences", { locale: n.locale ?? me.locale, prefs: { ...me.prefs, ...(n.mode ? { mode: n.mode } : {}) } })); };
-  const panel = (v: boolean) => { setWide(v); localStorage.setItem(PANEL, v ? "on" : "off"); }, create = nav.pages.filter((p) => p.create), name = me.organization.name;
+  const panel = (v: boolean) => { setKept(v ? "on" : "off"); localStorage.setItem(PANEL, v ? "on" : "off"); }, create = nav.pages.filter((p) => p.create), name = me.organization.name;
   const trail = [...(at.space && at.entry?.href !== "/app" ? [{ title: at.space.label }] : []), ...(at.entry ? [{ title: here || path !== at.entry.href ? <Link href={at.entry.href}>{at.entry.label}</Link> : at.entry.label }] : []), ...(here ? [{ title: <span className="inline-block max-w-64 truncate align-bottom">{here.label}</span> }] : [])];
-  const tabs = nav.spaces.slice(0, 4);
+  const book = can("accounting.voucher.create") && !can("candidate.create"), tabs = [...nav.spaces].sort((a, b) => (book ? Number(b.key === "money") - Number(a.key === "money") : 0)).sort((a, b) => Number(b.key === "today") - Number(a.key === "today")).slice(0, 4);
   return <Layout className="min-h-dvh" hasSider><a href="#main" className="sr-only z-[1200] rounded-md bg-primary px-3 py-2 text-on-primary focus:not-sr-only focus:fixed focus:start-3 focus:top-3">Skip to content</a>
     <Layout.Sider width={NAV.rail + NAV.panel} collapsedWidth={NAV.rail} collapsed={!wide} trigger={null} className="no-print !sticky top-0 hidden h-dvh lg:block" style={{ background: "var(--bg)" }}><div className="flex h-dvh"><div className="shrink-0" style={{ width: NAV.rail }}><Rail spaces={nav.spaces} now={at.space?.key} logo={logo} name={name} /></div>{wide && at.space && <div className="min-w-0 flex-1 border-e"><Places space={at.space} path={path} /></div>}</div></Layout.Sider>
     <Layout className="min-w-0" style={{ background: "var(--surface)" }}>
@@ -56,6 +58,6 @@ export function Shell({ children, logo }: { children: ReactNode; logo: boolean }
     </Layout>
     <nav aria-label="Places" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-side-line bg-side pb-[env(safe-area-inset-bottom)] text-side-muted md:hidden">{tabs.map((s) => { const on = s.key === at.space?.key, to = s.items.find(isEntry)?.href ?? "/app"; return <Link key={s.key} href={to} aria-current={on ? "true" : undefined} className={cn("relative grid min-h-14 content-center justify-items-center gap-1 text-[11px] leading-none font-medium", on && "text-side-ink")}>{on && <span aria-hidden className="absolute inset-x-5 top-0 h-[3px] bg-stamp" />}<s.icon className="text-[19px]" />{s.label}</Link>; })}<button type="button" onClick={() => setMenu(true)} className="grid min-h-14 content-center justify-items-center gap-1 text-[11px] leading-none font-medium"><MoreHorizontal className="text-[19px]" />More</button></nav>
     <Sheet open={menu} onClose={() => setMenu(false)} title={name} flush side="start"><div className="grid h-full grid-cols-[68px_1fr]"><Rail spaces={nav.spaces} now={at.space?.key} picked={shown?.key} pick={setPicked} logo={logo} name={name} />{shown && <Places space={shown} path={path} done={() => setMenu(false)} />}</div></Sheet>
-    {find && <Palette close={() => setFind(false)} />}<span hidden data-look={look.mode} />
+    <LeaveGuard />{find && <Palette close={() => setFind(false)} />}<span hidden data-look={look.mode} />
   </Layout>;
 }

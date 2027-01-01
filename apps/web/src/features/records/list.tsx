@@ -31,6 +31,7 @@ function dayLabel(d: string, view: View) { if (!d) return "No date"; const n = M
 /** The way of each candidate on this page, asked for in one request. */
 function useJourneys(on: boolean, rows: Rec[] | undefined) { const ids = on ? (rows ?? []).map((r) => str(r.id)).join(",") : "", q = useApi<{ items: Rec[] }>(ids ? `/candidates/journeys?ids=${ids}` : null, { keep: true }); return useMemo(() => new Map((q.data?.items ?? []).map((j) => [str(j.candidate_id), j])), [q.data]); }
 
+const NO_PLAN: Plan = {};
 export function ListPage() {
   const { resource } = useParams<{ resource: string }>(), { meta, def } = useDef(resource), { can } = useMe();
   if (!meta.data) return <Loaded q={meta}>{() => null}</Loaded>;
@@ -39,7 +40,7 @@ export function ListPage() {
   return <Records key={def.name} def={def} />;
 }
 function Records({ def }: { def: ResourceDef }) {
-  const resource = def.name, plan: Plan = PLANS[resource] ?? {}, { can, view } = useMe(), router = useRouter(), path = usePathname(), params = useSearchParams(), show = useValue(), { act } = useAct();
+  const resource = def.name, plan: Plan = PLANS[resource] ?? NO_PLAN, { can, view } = useMe(), router = useRouter(), path = usePathname(), params = useSearchParams(), show = useValue(), { act } = useAct();
   const create = resource === "candidates" ? () => router.push("/app/candidates/new") : () => setAdd(true);
   const [text, setText] = useState(params.get("q") ?? ""), [add, setAdd] = useState(params.get("new") === "1" && resource !== "candidates"), [imp, setImp] = useState(false), [more, setMore] = useState(false), [saving, setSaving] = useState(false), [picked, setPicked] = useState<Set<string>>(new Set());
   const p = Object.fromEntries(params.entries()), page = Number(p.page ?? 1); delete p.new;
@@ -59,7 +60,7 @@ function Records({ def }: { def: ResourceDef }) {
     if (resource === "travels") out.push({ key: "flight", label: "Flight", cell: (r) => <Flight from={str(r.from_airport)} to={str(r.to_airport)} code={str(r.flight_no)} /> });
     if (agenda) { const f = def.fields.find((x) => x.name === plan.agenda); if (f?.kind === "date_time") { skip.add(f.name); out.splice(0, 0, { key: f.name, label: "Time", width: 84, cell: (r) => <span className="num">{time(r[f.name], view).split(", ")[1]}</span> }); } }
     if (def.states.length) out.push({ key: "status", label: "Status", sort: true, cell: (r) => <StatusBadge def={def} value={r.status} /> });
-    listFields(def).filter((f) => !skip.has(f.name)).forEach((f, i) => out.push({ key: f.name, label: f.label, sort: !f.encrypted && f.kind !== "ref", cell: (r) => show(f, r, { plain: true }), ...(NUMERIC.includes(f.kind) ? { align: "end" as const } : {}), ...(i > 4 ? { hideBelow: "xl" as const } : i > 2 ? { hideBelow: "lg" as const } : {}) }));
+    listFields(def).filter((f) => !skip.has(f.name)).forEach((f, i) => out.push({ key: f.name, label: f.label, sort: !f.encrypted && f.kind !== "ref", cell: (r) => show(f, r, { plain: true }), ...(NUMERIC.includes(f.kind) ? { align: "end" as const } : {}), ...(i > 4 ? { hideBelow: "xl" as const } : i > 1 ? { hideBelow: "lg" as const } : {}) }));
     return out;
   }, [def, plan, show, journeyOn, journeys, resource, agenda, view]);
   const t = useLayout(`r_${resource}`, cols);

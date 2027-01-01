@@ -31,8 +31,11 @@ export function Switch({ label, hint, checked, onChange, disabled }: { label: st
 
 /** Tells the surrounding drawer or dialog, and the browser, that typed text would be lost. */
 export const DirtyCtx = createContext<((dirty: boolean) => void) | null>(null);
+/** Pages with entries that are not saved yet. `LeaveGuard` asks before a link leaves one of them. */
+export const unsaved = new Set<string>();
 export function useGuard(dirty: boolean) {
-  const tell = useContext(DirtyCtx);
+  const tell = useContext(DirtyCtx), id = useId();
+  useEffect(() => { if (!dirty || tell) return; unsaved.add(id); return () => { unsaved.delete(id); }; }, [dirty, tell, id]);
   useEffect(() => { tell?.(dirty); return () => tell?.(false); }, [dirty, tell]);
   useEffect(() => { if (!dirty) return; const stop = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener("beforeunload", stop); return () => removeEventListener("beforeunload", stop); }, [dirty]);
 }

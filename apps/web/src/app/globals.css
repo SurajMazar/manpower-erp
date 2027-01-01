@@ -21,6 +21,7 @@
   body { background: var(--surface); color: var(--text); font-family: var(--font-body); font-size: var(--font-base); line-height: 1.5; -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; border-radius: 3px; }
+  th:focus-visible { outline-offset: -2px; }
   button:not(:disabled), [role="button"], summary { cursor: pointer; }
   td, th { text-align: start; }
 }
@@ -59,3 +60,6 @@
 @media print { .no-print { display: none !important; } body { background: #fff; } @page { margin: 14mm; } }
 /* Headings of long lists stay in sight below the header. */
 @layer components { .erp-sticky thead th { position: sticky; top: 52px; z-index: 5; background: var(--surface) !important; } }
+
+/* A label sits right above its value, and further from the one before. */
+.facts th { padding-block-end: 0; }
