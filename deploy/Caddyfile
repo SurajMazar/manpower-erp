@@ -12,7 +12,8 @@
 	handle {
 		reverse_proxy web:3220
 	}
-	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# The app sends this itself. The question mark fills it in only where it is missing.
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header -Server
 	log {
 		output stdout
