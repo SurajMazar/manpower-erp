@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { state, unique } from "./help";
+import { listed, state, unique } from "./help";
 
 test("a voucher needs balance, a second person, and is only ever reversed", async ({ browser, baseURL }) => {
   const a = await browser.newContext({ storageState: state("accountant"), baseURL }), page = await a.newPage(), text = unique("Stationery");
   await page.goto("/app/accounting/vouchers/new");
   await page.getByLabel("Narration").fill(text);
   const line = (n: number) => page.getByRole("group", { name: `Line ${n}, account` });
-  await line(1).getByRole("combobox").click(); await page.keyboard.type("office"); await page.getByRole("listbox").getByRole("option").first().click();
-  await line(2).getByRole("combobox").click(); await page.keyboard.type("Cash in hand"); await page.getByRole("listbox").getByRole("option", { name: /Cash in hand/ }).first().click();
+  await line(1).getByRole("combobox").click(); await page.keyboard.type("office"); await listed(page).filter({ hasText: "Office supplies" }).first().click();
+  await line(2).getByRole("combobox").click(); await page.keyboard.type("Cash in hand"); await listed(page).filter({ hasText: "Cash in hand" }).first().click();
   await page.getByLabel("Line 1, debit").fill("1250.50"); await page.getByLabel("Line 2, credit").fill("1250");
   await expect(page.getByRole("button", { name: "Save as draft" })).toBeDisabled();
   await page.getByLabel("Line 2, credit").fill("1250.50");

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 export const ROOT = resolve(import.meta.dirname, "../../..");
 const file = existsSync(`${ROOT}/.env`) ? readFileSync(`${ROOT}/.env`, "utf8") : "";
@@ -34,12 +34,25 @@ export async function api<T = { id: string }>(request: APIRequestContext, method
   return (r.status() === 204 ? null : await r.json()) as T;
 }
 
+/** Lists open in a layer of their own, outside the form. */
+export const listed = (page: Page) => page.locator(".ant-select-dropdown:visible .ant-select-item-option");
 /** Opens a picker, searches and chooses the first match. */
 export async function pick(page: Page, label: string | RegExp, text: string) {
   await page.getByRole("combobox", { name: label }).first().click();
   await page.keyboard.type(text);
-  await page.getByRole("option", { name: new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "i") }).first().click();
+  await listed(page).filter({ hasText: new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "i") }).first().click();
 }
+
+/** Chooses from a list that opens below its field. */
+export async function choose(scope: Page | Locator, label: string | RegExp, option: string | RegExp) {
+  const page = "page" in scope ? scope.page() : scope;
+  await scope.getByRole("combobox", { name: label }).first().click();
+  if (typeof option === "string") await page.keyboard.type(option).catch(() => undefined);
+  await listed(page).filter({ hasText: option }).first().click();
+}
+
+/** Types a date and leaves the field, so that its calendar closes. */
+export async function dated(scope: Page | Locator, label: string | RegExp, value: string) { const f = scope.getByLabel(label); await f.fill(value); await f.press("Tab"); }
 
 /** The newest message to this address, as plain text. */
 export async function mailTo(address: string): Promise<string> {

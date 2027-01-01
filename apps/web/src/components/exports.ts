@@ -1,6 +1,6 @@
 "use client";
 import { api, type Rec } from "@/lib/api";
-import { toast } from "./ui";
+import { toast } from "@/design-system";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Asks the worker to make the file, waits for it and starts the download. Long exports stay available on the Exports page. */
 export async function exportReport(report: string, format: "csv" | "xlsx" | "pdf", params: Rec): Promise<void> {

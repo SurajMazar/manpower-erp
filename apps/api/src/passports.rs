@@ -51,7 +51,7 @@ struct New {
 }
 fn check_details(number: &str, name: &str, country: &str, issued: NaiveDate, expires: NaiveDate) -> Result<String> {
     let n = crypto::normal_passport(number);
-    if !(6..=12).contains(&n.len()) || number.chars().any(|c| !c.is_ascii_alphanumeric() && !" -".contains(c)) { return field("number", "Enter 6 to 12 letters and digits and (not $9 or (t.custody_state = 'in_office' and t.location_id is null))"); }
+    if !(6..=12).contains(&n.len()) || number.chars().any(|c| !c.is_ascii_alphanumeric() && !" -".contains(c)) { return field("number", "Enter 6 to 12 letters and digits"); }
     if name.trim().is_empty() || name.chars().count() > 200 { return field("holderName", "Enter the name printed in the passport"); }
     if country.len() != 2 || !country.chars().all(|c| c.is_ascii_uppercase()) { return field("issuingCountry", "Choose the issuing country"); }
     if issued > Utc::now().date_naive() { return field("issuedOn", "The issue date is in the future"); }
@@ -59,7 +59,7 @@ fn check_details(number: &str, name: &str, country: &str, issued: NaiveDate, exp
     Ok(n)
 }
 async fn create(State(app): State<App>, a: Auth, headers: HeaderMap, Json(raw): Json<Value>) -> Result<(StatusCode, Json<Value>)> {
-    let b: New = serde_json::from_value(raw.clone()).map_err(|e| Error::Bad(format!("The form is not complete: {e}")))?;
+    let b: New = crate::http::read(&raw)?;
     // The stored answer is matched against a digest, so the number itself is not kept in plain text.
     let mut tx = app.tx(a.org).await?;
     if let Some(r) = replay(&mut tx, &a, &headers, &raw).await? { return Ok((StatusCode::OK, Json(r))); }
@@ -190,7 +190,7 @@ async fn event(State(app): State<App>, a: Auth, Path(id): Path<Uuid>, Json(b): J
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Dispatch { recipient_kind: String, recipient: String, #[serde(default)] recipient_org: Option<String>, #[serde(default)] to_branch_id: Option<Uuid>, method: String, destination: String, #[serde(default)] tracking_no: Option<String>, dispatched_on: NaiveDate, #[serde(default)] expected_return_on: Option<NaiveDate>, reason: String, #[serde(default)] notes: Option<String>, proof: Vec<Uuid> }
 async fn dispatch(State(app): State<App>, a: Auth, Path(id): Path<Uuid>, headers: HeaderMap, Json(raw): Json<Value>) -> Result<(StatusCode, Json<Value>)> {
-    let b: Dispatch = serde_json::from_value(raw.clone()).map_err(|e| Error::Bad(format!("The form is not complete: {e}")))?;
+    let b: Dispatch = crate::http::read(&raw)?;
     let mut tx = app.tx(a.org).await?;
     if let Some(r) = replay(&mut tx, &a, &headers, &raw).await? { return Ok((StatusCode::OK, Json(r))); }
     seen(&mut tx, &a, "passport.dispatch", id).await?;

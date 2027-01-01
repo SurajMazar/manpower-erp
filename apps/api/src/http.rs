@@ -6,7 +6,7 @@ use std::{net::SocketAddr, time::{Duration, Instant}};
 
 pub fn router(app: App) -> Router {
     let big = || DefaultBodyLimit::max(27 * 1024 * 1024);
-    let v1 = Router::new().merge(auth::routes()).merge(users::routes()).merge(documents::routes().layer(big())).merge(passports::routes()).merge(demands::routes()).merge(applications::routes()).merge(accounting::routes()).merge(reports::routes()).merge(jobs::routes()).merge(settings::routes()).merge(mail::routes()).merge(storage::routes()).merge(gmail::routes()).merge(portal::routes()).merge(engine::routes().layer(DefaultBodyLimit::max(8 * 1024 * 1024)))
+    let v1 = Router::new().merge(auth::routes()).merge(users::routes()).merge(documents::routes().layer(big())).merge(passports::routes()).merge(demands::routes()).merge(applications::routes()).merge(accounting::routes()).merge(reports::routes()).merge(desk::routes()).merge(jobs::routes()).merge(settings::routes()).merge(mail::routes()).merge(storage::routes()).merge(gmail::routes()).merge(portal::routes()).merge(engine::routes().layer(DefaultBodyLimit::max(8 * 1024 * 1024)))
         .fallback(|| async { Error::NotFound });
     Router::new().nest("/api/v1", v1).route("/healthz", get(|| async { "ok" })).route("/readyz", get(ready)).fallback(|| async { Error::NotFound })
         .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_: Box<dyn std::any::Any + Send>| Error::Internal(anyhow::anyhow!("a handler panicked")).into_response()))
@@ -42,6 +42,13 @@ async fn same_shape(res: Response) -> Response {
             None => Error::Code(status, "bad_request", if text.contains("unknown field") || text.contains("unknown variant") { "The request contains something that is not accepted here" } else { "The request could not be read" }.into()).into_response(),
         },
     }
+}
+/// Reads a body that was kept as plain JSON, with the same messages at the same fields as everywhere else.
+pub fn read<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> crate::error::Result<T> {
+    serde_path_to_error::deserialize(v).map_err(|e| match unreadable(&format!("target type: {e}")) {
+        Some((name, message)) => Error::Fields([(name, message.to_string())].into()),
+        None => Error::Bad("The request contains something that is not accepted here".into()),
+    })
 }
 /// Finds the field in messages such as `… target type: submittedOn: premature end of input at line 1 column 9`.
 fn unreadable(text: &str) -> Option<(String, &'static str)> {

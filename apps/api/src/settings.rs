@@ -89,21 +89,31 @@ async fn rename(State(app): State<App>, a: Auth, Json(b): Json<Rename>) -> Resul
 // ---- appearance ----
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Tokens { pub primary: String, pub accent: String, pub radius: u8, pub density: String, pub font: String, pub sidebar: String }
+pub struct Tokens {
+    pub primary: String, pub accent: String, pub radius: u8, pub density: String, pub font: String, pub sidebar: String,
+    // Added later: designs saved before keep working with these values.
+    #[serde(default = "font_size")] pub font_size: u8, #[serde(default = "comfortable")] pub nav: String, #[serde(default = "light")] pub mode: String,
+}
+fn font_size() -> u8 { 14 }
+fn comfortable() -> String { "comfortable".into() }
+fn light() -> String { "light".into() }
 impl Tokens {
     fn problem(&self) -> Option<(&'static str, &'static str)> {
         let hex = |s: &str| s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit());
         if !hex(&self.primary) { return Some(("primary", "Enter a colour such as #1d4ed8")); }
         if !hex(&self.accent) { return Some(("accent", "Enter a colour such as #0f766e")); }
         if self.radius > 16 { return Some(("radius", "Use 0 to 16 pixels")); }
-        if !["compact", "comfortable"].contains(&self.density.as_str()) { return Some(("density", "Choose a density")); }
-        if !["inter", "noto", "system"].contains(&self.font.as_str()) { return Some(("font", "Choose a font")); }
+        if !["compact", "standard", "comfortable"].contains(&self.density.as_str()) { return Some(("density", "Choose a density")); }
+        if !["plex", "inter", "noto", "system"].contains(&self.font.as_str()) { return Some(("font", "Choose a font")); }
         if !["light", "dark", "brand"].contains(&self.sidebar.as_str()) { return Some(("sidebar", "Choose a sidebar style")); }
+        if !(13..=16).contains(&self.font_size) { return Some(("fontSize", "Use 13 to 16 pixels")); }
+        if !["compact", "comfortable"].contains(&self.nav.as_str()) { return Some(("nav", "Choose how tight the menu is")); }
+        if !["light", "dark", "system"].contains(&self.mode.as_str()) { return Some(("mode", "Choose light, dark or system")); }
         None
     }
 }
-fn preset(primary: &str, accent: &str, radius: u8, density: &str, font: &str, sidebar: &str) -> Value { json!({"primary": primary, "accent": accent, "radius": radius, "density": density, "font": font, "sidebar": sidebar}) }
-fn presets() -> Value { json!([{"name": "Harbour", "tokens": preset("#1f5fa8", "#0f766e", 8, "comfortable", "inter", "light")}, {"name": "Pine", "tokens": preset("#166a4f", "#b45309", 6, "comfortable", "inter", "dark")}, {"name": "Plum", "tokens": preset("#7c3a72", "#1f5fa8", 10, "comfortable", "noto", "light")}, {"name": "Ledger", "tokens": preset("#334155", "#1f5fa8", 2, "compact", "system", "light")}, {"name": "Clay", "tokens": preset("#a8442a", "#166a4f", 8, "comfortable", "inter", "brand")}]) }
+fn preset(primary: &str, accent: &str, radius: u8, density: &str, font: &str, sidebar: &str) -> Value { json!({"primary": primary, "accent": accent, "radius": radius, "density": density, "font": font, "sidebar": sidebar, "fontSize": 14, "nav": "comfortable", "mode": "light"}) }
+fn presets() -> Value { json!([{"name": "Ink and paper", "tokens": preset("#1f4a8c", "#0f766e", 4, "comfortable", "plex", "brand")}, {"name": "Pine", "tokens": preset("#166a4f", "#b45309", 4, "comfortable", "plex", "brand")}, {"name": "Plum", "tokens": preset("#7c3a72", "#1f5fa8", 6, "comfortable", "noto", "light")}, {"name": "Ledger", "tokens": preset("#334155", "#1f5fa8", 2, "compact", "plex", "dark")}, {"name": "Clay", "tokens": preset("#a8442a", "#166a4f", 8, "standard", "inter", "brand")}]) }
 pub async fn published(tx: &mut Tx) -> Result<Value> { Ok(sqlx::query_scalar("select tokens from themes where status = 'published'").fetch_optional(&mut **tx).await?.unwrap_or_else(|| presets()[0]["tokens"].clone())) }
 async fn themes(State(app): State<App>, a: Auth) -> Result<Json<Value>> {
     a.require("theme.manage")?;
@@ -243,7 +253,7 @@ async fn export_person(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) ->
     let mut tx = app.tx(a.org).await?;
     let c = request(&mut tx, &a, id, "access").await?;
     let mut p = row!(&mut tx, "select to_jsonb(c) - 'org_id' - 'notes' - 'citizenship_no' - 'legal_hold' as candidate from candidates c where c.id = $1", c)?;
-    for (k, sql) in [("passports", "select number, holder_name, '•••••' || number_last as passport_number, issuing_country, issued_on, expires_on, custody_state from passports where candidate_id = $1"), ("custody", "select e.kind, e.to_state, e.occurred_at, e.recipient, e.recipient_org from custody_events e join passports p on p.id = e.passport_id where p.candidate_id = $1 order by e.occurred_at"), ("applications", "select a.number, v.title, a.stage, a.created_at from applications a join vacancies v on v.id = a.vacancy_id where a.candidate_id = $1"), ("documents", "select d.title, d.status, d.expires_on, d.created_at from documents d where d.owner_type = 'candidates' and d.owner_id = $1"), ("consents", "select purpose, notice_version, given_at, withdrawn_at from consents where candidate_id = $1"), ("payments", "select number, kind, date, trim_scale(amount)::text as amount, currency from settlements where party_type = 'candidates' and party_id = $1"), ("complaints", "select number, category, description, resolution, status from complaints where candidate_id = $1"), ("appointments", "select title, starts_at, location from appointments where candidate_id = $1")] { p[k] = rows!(&mut tx, sql, c)?.into(); }
+    for (k, sql) in [("passports", "select number, holder_name, '•••••' || number_last as passport_number, issuing_country, issued_on, expires_on, custody_state from passports where candidate_id = $1"), ("custody", "select e.kind, e.to_state, e.occurred_at, e.recipient, e.recipient_org from custody_events e join passports p on p.id = e.passport_id where p.candidate_id = $1 order by e.occurred_at"), ("applications", "select a.number, v.title, a.stage, a.created_at from applications a join vacancies v on v.id = a.vacancy_id where a.candidate_id = $1"), ("documents", "select d.title, d.status, d.expires_on, d.created_at from documents d where d.owner_type = 'candidates' and d.owner_id = $1"), ("consents", "select purpose, notice_version, given_at, withdrawn_at from consents where candidate_id = $1"), ("payments", "select number, kind, date, trim_scale(amount)::text as amount, currency from settlements where party_type = 'candidates' and party_id = $1"), ("education", "select level, institution, field_of_study, completed_year, result from candidate_education where candidate_id = $1"), ("work_history", "select position, employer, country, started_on, ended_on, duties from candidate_experience where candidate_id = $1"), ("complaints", "select number, category, description, resolution, status from complaints where candidate_id = $1"), ("appointments", "select title, starts_at, location from appointments where candidate_id = $1")] { p[k] = rows!(&mut tx, sql, c)?.into(); }
     audit(&mut tx, &a, "privacy.export", "candidates", Some(c), json!({"request": id})).await?;
     tx.commit().await?;
     Ok(documents::serve(serde_json::to_vec_pretty(&p)?, "application/json", "personal-data.json", true))
@@ -258,6 +268,7 @@ async fn erase(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<
     sqlx::query("update candidates set full_name = 'Erased person', name_ne = null, date_of_birth = make_date(extract(year from date_of_birth)::int, 1, 1), phone = null, email = null, address = null, district = null, province = null, emergency_name = null, emergency_phone = null, citizenship_no = null, education = null, skills = null, languages = null, notes = null, user_id = null, status = 'inactive', archived_at = coalesce(archived_at, now()), erased_at = now(), updated_at = now() where id = $1").bind(c).execute(&mut *tx).await?;
     let passports: Vec<Uuid> = sqlx::query_scalar("select id from passports where candidate_id = $1").bind(c).fetch_all(&mut *tx).await?;
     for p in passports { sqlx::query("update passports set holder_name = 'Erased person', number_enc = $2, number_hash = $3, number_last = '', place_of_issue = null, notes = null, archived_at = coalesce(archived_at, now()), updated_at = now() where id = $1").bind(p).bind(crypto::seal(&app.cfg, &format!("passport:{p}"), &crypto::token())?).bind(crypto::random::<32>().to_vec()).execute(&mut *tx).await?; }
+    for q in ["delete from document_comments where document_id in (select id from documents where (owner_type = 'candidates' and owner_id = $1) or (owner_type = 'passports' and owner_id in (select id from passports where candidate_id = $1)) or (owner_type = 'applications' and owner_id in (select id from applications where candidate_id = $1)))", "delete from candidate_education where candidate_id = $1", "delete from candidate_experience where candidate_id = $1"] { sqlx::query(q).bind(c).execute(&mut *tx).await?; }
     sqlx::query("update applications set cover_note = null where candidate_id = $1").bind(c).execute(&mut *tx).await?;
     sqlx::query("update tickets set contact_name = null, contact = null, body = 'Erased' where candidate_id = $1").bind(c).execute(&mut *tx).await?;
     sqlx::query("update documents set title = 'Erased document', tags = '{}', archived_at = coalesce(archived_at, now()), updated_at = now() where (owner_type = 'candidates' and owner_id = $1) or (owner_type = 'passports' and owner_id in (select id from passports where candidate_id = $1)) or (owner_type = 'applications' and owner_id in (select id from applications where candidate_id = $1))").bind(c).execute(&mut *tx).await?;

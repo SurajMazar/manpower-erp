@@ -1,14 +1,3 @@
 "use client";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { query, str, type Page, type Rec } from "@/lib/api";
-import { date, money, words } from "@/lib/format";
-import { StatusBadge } from "@/components/fields";
-import { SettlementForm } from "@/components/money";
-import { Button, Empty, Input, Loaded, PageHeader, Pager, Panel, Select, Sheet, Table } from "@/components/ui";
-import { useApi, useMe } from "@/lib/session";
-export default function SettlementsPage() {
-  const sp = useSearchParams(), p = Object.fromEntries(sp.entries()), router = useRouter(), { can, view } = useMe(), [text, setText] = useState(p.q ?? ""), [add, setAdd] = useState<string | null>(null), go = (n: Rec) => router.replace(`/app/accounting/settlements${query({ ...p, page: "", ...n })}`, { scroll: false }), q = useApi<Page>(`/accounting/settlements${query(p)}`, { keep: true });
-  return <><PageHeader title="Receipts and payments" sub="Money that came in or went out, with its voucher." actions={can("accounting.settlement.create") ? <><Button onClick={() => setAdd("payment")}>Record a payment</Button><Button look="primary" onClick={() => setAdd("receipt")}>Record a receipt</Button></> : undefined} /><Panel flush><form className="flex flex-wrap gap-2 border-b p-3" onSubmit={(e) => { e.preventDefault(); go({ q: text }); }}><Input type="search" aria-label="Search" placeholder="Number, party or reference, then Enter" className="w-full sm:w-80" value={text} onChange={(e) => setText(e.target.value)} /><Select aria-label="Kind" className="w-auto" empty="Everything" value={p.kind ?? ""} onChange={(e) => go({ kind: e.target.value })} options={["receipt", "payment", "refund"].map((v) => ({ value: v, label: `${words(v)}s` }))} /></form>
-    <Loaded q={q}>{(d) => d.items.length ? <><Table caption="Receipts and payments" rows={d.items} rowKey={(r) => str(r.id)} href={(r) => `/app/accounting/settlements/${str(r.id)}`} columns={[{ key: "n", label: "Number", cell: (r) => <span className="num whitespace-nowrap">{str(r.number)}</span> }, { key: "p", label: "Party", cell: (r) => str(r.party) }, { key: "k", label: "Kind", cell: (r) => words(r.kind) }, { key: "s", label: "Status", cell: (r) => <StatusBadge value={r.status} /> }, { key: "d", label: "Date", cell: (r) => date(r.date, view) }, { key: "m", label: "Method", hideBelow: "lg", cell: (r) => `${words(r.method)}${r.reference ? ` · ${str(r.reference)}` : ""}` }, { key: "c", label: "Account", hideBelow: "xl", cell: (r) => str(r.account) }, { key: "a", label: "Amount", align: "end", cell: (r) => money(r.amount, str(r.currency)) }]} /><Pager page={Number(p.page ?? 1)} size={d.pageSize} total={d.total} onPage={(n) => go({ page: n })} /></> : <Empty title="Nothing found">Receipts and payments appear here.</Empty>}</Loaded></Panel><Sheet wide open={!!add} onClose={() => setAdd(null)} title={add === "payment" ? "Record a payment" : "Record a receipt"}>{add && <SettlementForm key={add} kind={add} cancel={() => setAdd(null)} done={(id) => router.push(`/app/accounting/settlements/${id}`)} />}</Sheet></>;
-}
+import { SettlementsPage } from "@/features/accounting/settlements";
+export default function Page() { return <SettlementsPage />; }

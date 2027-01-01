@@ -1,17 +1,3 @@
 "use client";
-import { CheckCheck, Volume2 } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
-import { api, query, str, type Rec } from "@/lib/api";
-import { time, words } from "@/lib/format";
-import { playSound } from "@/lib/sound";
-import { speak } from "@/lib/voice";
-import { Button, Empty, Loaded, PageHeader, Panel, Select, cn } from "@/components/ui";
-import { useAct, useApi, useMe } from "@/lib/session";
-export default function NotificationsPage() {
-  const [cat, setCat] = useState(""), [unread, setUnread] = useState(false), [before, setBefore] = useState<string[]>([]), { view, me } = useMe(), { act, busy } = useAct(), [say, setSay] = useState("");
-  const q = useApi<{ items: Rec[]; unread: number }>(`/notifications${query({ category: cat, unread: unread ? "true" : "", before: before.at(-1) })}`, { keep: true }), pref = useApi<{ categories: string[] }>("/notifications/preferences");
-  return <><PageHeader title="Notifications" sub={q.data ? `${q.data.unread} unread` : undefined} actions={<>{me.prefs.voice && <Button busy={!!say} onClick={() => void act(async () => { const d = await api<{ text: string }>("GET", "/notifications/digest"); try { await speak(d.text, Number(me.prefs.volume ?? 60), setSay); } finally { setSay(""); } })}><Volume2 />{say || "Read a summary aloud"}</Button>}<Button busy={busy} disabled={!q.data?.unread} onClick={() => void act(() => api("POST", "/notifications/read", { all: true }), "Everything marked as read")}><CheckCheck />Mark all as read</Button><Button onClick={() => playSound(Number(me.prefs.volume ?? 60))}>Test the sound</Button></>} />
-    <div className="mb-3 flex flex-wrap gap-2"><Select aria-label="Category" className="w-auto" value={cat} empty="Every category" onChange={(e) => { setCat(e.target.value); setBefore([]); }} options={(pref.data?.categories ?? []).map((c) => ({ value: c, label: words(c) }))} /><Button aria-pressed={unread} look={unread ? "primary" : "plain"} onClick={() => { setUnread(!unread); setBefore([]); }}>Only unread</Button></div>
-    <Panel flush><Loaded q={q}>{(d) => d.items.length ? <><ul className="divide-y">{d.items.map((n) => <li key={str(n.id)} className={cn("relative flex items-start gap-3 px-4 py-3 hover:bg-surface-2", !n.read_at && "bg-primary-soft")}><span className={cn("mt-2 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-primary")} aria-hidden /><div className="min-w-0 flex-1"><p className={cn("[overflow-wrap:anywhere]", !n.read_at && "font-semibold")}>{n.link ? <Link className="after:absolute after:inset-0" href={str(n.link)} onClick={() => { if (!n.read_at) void api("POST", "/notifications/read", { ids: [n.id] }); }}>{str(n.title)}</Link> : str(n.title)}{!n.read_at && <span className="sr-only"> (unread)</span>}</p>{n.body ? <p className="text-muted">{str(n.body)}</p> : null}<p className="text-xs text-muted">{words(n.category)} · {time(n.created_at, view)}</p></div><Button small look="quiet" className="relative z-10" onClick={() => void act(() => api("POST", "/notifications/read", { ids: [n.id], read: !n.read_at }))}>{n.read_at ? "Mark unread" : "Mark read"}</Button></li>)}</ul><div className="flex justify-between border-t p-3"><Button small disabled={!before.length} onClick={() => setBefore(before.slice(0, -1))}>Newer</Button><Button small disabled={d.items.length < 40} onClick={() => setBefore([...before, str(d.items.at(-1)?.created_at)])}>Older</Button></div></> : <Empty title={unread ? "Nothing unread" : "No notifications"}>News about your work appears here at once.</Empty>}</Loaded></Panel></>;
-}
+import { NoticesPage } from "@/features/messages/notices";
+export default function Page() { return <NoticesPage />; }

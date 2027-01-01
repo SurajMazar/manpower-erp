@@ -1,76 +1,65 @@
+@layer theme, base, antd, components, utilities;
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/noto-sans-devanagari";
+@import "../design-system/typography/fonts.css";
 
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
 
-/* Brand variables (--primary and friends) come from the published theme, see lib/theme.ts. */
-:root {
-  color-scheme: light;
-  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #eef1f5; --border: #d9dfe6; --border-strong: #7d8896;
-  --text: #17202b; --text-muted: #546273;
-  --ok: #17693e; --ok-soft: #ddf1e5; --warn: #855000; --warn-soft: #fbecd0; --danger: #b3261e; --danger-soft: #fbe2e0; --info: #1b5d91; --info-soft: #dfecf8;
-  --shadow: 0 8px 28px rgb(20 32 46 / 0.16);
-  --chart-1: #1f5fa8; --chart-2: #c2600c;
-  --row: 44px; --pad: 16px;
-}
-[data-mode="dark"] {
-  color-scheme: dark;
-  --bg: #10161d; --surface: #18202a; --surface-2: #222c38; --border: #303c4a; --border-strong: #7c8a9a;
-  --text: #e6ebf1; --text-muted: #a3b0bf;
-  --ok: #7fd3a2; --ok-soft: #17372a; --warn: #f0be66; --warn-soft: #3d2f14; --danger: #ff9d94; --danger-soft: #46211f; --info: #8fc4f2; --info-soft: #1b3348;
-  --chart-1: #5b9be0; --chart-2: #d97a2b;
-  --shadow: 0 10px 32px rgb(0 0 0 / 0.5);
-}
-[data-contrast="high"] { --border: #5b6672; --border-strong: #20272e; --text: #000000; --text-muted: #2c363f; --bg: #ffffff; }
-[data-contrast="high"][data-mode="dark"] { --border: #93a1b0; --border-strong: #e6ebf1; --text: #ffffff; --text-muted: #d5dde5; --bg: #000000; --surface: #0b0f14; }
-[data-density="compact"] { --row: 34px; --pad: 12px; }
-
+/* Every colour comes from design-system/theme/theme.ts; this file only gives them names and adds the few shapes Ant Design has no component for. */
 @theme inline {
-  --color-bg: var(--bg); --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-line: var(--border); --color-line-strong: var(--border-strong);
-  --color-ink: var(--text); --color-muted: var(--text-muted);
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-line: var(--border); --color-line-strong: var(--border-strong); --color-ink: var(--text); --color-muted: var(--muted); --color-stamp: var(--stamp);
   --color-primary: var(--primary); --color-on-primary: var(--on-primary); --color-primary-soft: var(--primary-soft); --color-primary-text: var(--primary-text); --color-accent: var(--accent); --color-on-accent: var(--on-accent); --color-accent-text: var(--accent-text);
   --color-ok: var(--ok); --color-ok-soft: var(--ok-soft); --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
   --color-side: var(--side); --color-side-ink: var(--side-ink); --color-side-muted: var(--side-muted); --color-side-active: var(--side-active); --color-side-line: var(--side-line);
-  --font-sans: var(--font-body);
-  --text-xs: 12px; --text-xs--line-height: 16px; --text-sm: 13px; --text-sm--line-height: 19px; --text-base: 14px; --text-base--line-height: 21px; --text-lg: 16px; --text-lg--line-height: 24px; --text-xl: 20px; --text-xl--line-height: 27px; --text-2xl: 26px; --text-2xl--line-height: 32px;
-  --radius-sm: calc(var(--radius) * 0.6); --radius-md: var(--radius); --radius-lg: calc(var(--radius) * 1.5);
-  --shadow-float: var(--shadow);
+  --color-leg-register: var(--leg-register); --color-leg-select: var(--leg-select); --color-leg-medical: var(--leg-medical); --color-leg-visa: var(--leg-visa); --color-leg-travel: var(--leg-travel);
+  --font-sans: var(--font-body); --font-mono: var(--font-mono);
+  --text-xs: 12px; --text-xs--line-height: 16px; --text-sm: 13px; --text-sm--line-height: 19px; --text-base: var(--font-base); --text-base--line-height: 1.5; --text-lg: 16px; --text-lg--line-height: 23px; --text-xl: 20px; --text-xl--line-height: 27px; --text-2xl: 26px; --text-2xl--line-height: 32px; --text-3xl: 34px; --text-3xl--line-height: 40px;
+  --radius-sm: calc(var(--radius) * 0.6); --radius-md: var(--radius); --radius-lg: calc(var(--radius) * 1.5); --shadow-float: var(--shadow);
 }
 @layer base {
   * { border-color: var(--border); }
   html { -webkit-text-size-adjust: 100%; }
-  body { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { background: var(--surface); color: var(--text); font-family: var(--font-body); font-size: var(--font-base); line-height: 1.5; -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; border-radius: 3px; }
+  th:focus-visible { outline-offset: -2px; }
   button:not(:disabled), [role="button"], summary { cursor: pointer; }
-  ::placeholder { color: var(--text-muted); opacity: 0.8; }
-  input[type="date"], input[type="datetime-local"] { min-width: 0; }
   td, th { text-align: start; }
 }
 @layer components {
-  .control { width: 100%; min-height: 38px; padding: 7px 11px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 14px; }
-  .control:disabled { background: var(--surface-2); color: var(--text-muted); }
-  .control[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
-  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.25); }
-  .num { font-variant-numeric: tabular-nums; }
-  .prose-page { max-width: 68ch; }
-  .prose-page :is(p, ul, ol) { margin-block: 0.8em; } .prose-page ul { list-style: disc; padding-inline-start: 1.3em; } .prose-page ol { list-style: decimal; padding-inline-start: 1.3em; } .prose-page :is(h2, h3) { font-weight: 650; margin-top: 1.5em; } .prose-page a { color: var(--primary-text); text-decoration: underline; }
+  a:not([class*="ant-"]) { color: inherit; }
+  .ant-input-password-icon { min-width: 24px; min-height: 24px; justify-content: center; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.95em; letter-spacing: -0.01em; }
+  .control { width: 100%; min-height: var(--control); padding: 6px 11px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  /* Ruled like an account book. */
+  .grand-total > * { border-top: 1px solid var(--text); border-bottom: 3px double var(--text); font-weight: 600; }
+  /* Rubber stamp: slightly turned, printed, never a button. */
+  .stamp { display: inline-grid; justify-items: center; padding: 5px 12px 4px; border: 2px solid currentColor; border-radius: 3px; outline: 1px solid currentColor; outline-offset: -5px; font: 600 13px/1.25 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; transform: rotate(-3deg); opacity: 0.95; }
+  .stamp small { font-size: 10px; letter-spacing: 0.02em; }
+  /* Torn edge between a voucher and its stub. */
+  .perforated { background: radial-gradient(circle at 5px 50%, var(--bg) 2.5px, transparent 3px) 0 0 / 10px 100% repeat-x; height: 8px; }
+  .site { max-width: 74rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2rem); }
+  /* The public site is read on phones in the sun, so its text is larger than in the office. */
+  .site-page { --font-base: 16px; font-size: 17px; line-height: 1.55; } .site-page .lead { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem); line-height: 1.5; } .site-page .display { font-size: clamp(2.1rem, 1.2rem + 4vw, 3.9rem); line-height: 1.06; letter-spacing: -0.025em; font-weight: 600; } .site-page .title { font-size: clamp(1.9rem, 1.3rem + 2.4vw, 2.9rem); line-height: 1.12; letter-spacing: -0.02em; font-weight: 600; } .site-page .head { font-size: clamp(1.45rem, 1.2rem + 1vw, 1.9rem); line-height: 1.2; letter-spacing: -0.012em; font-weight: 600; }
+  .site-page:lang(ne) :is(.display, .title, .head) { letter-spacing: 0; line-height: 1.35; }
+  /* Torn edge of a ticket. The colour behind it shows through the holes. */
+  .tear { height: 14px; background: radial-gradient(circle at 7px 7px, transparent 3.5px, var(--ticket, var(--surface)) 4px) 0 0 / 14px 14px repeat-x; }
+  .flap { animation: flap 380ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; transform-origin: top; }
+  .prose-page { max-width: 68ch; line-height: 1.7; }
+  .prose-page :is(p, ul, ol) { margin-block: 0.8em; } .prose-page ul { list-style: disc; padding-inline-start: 1.3em; } .prose-page ol { list-style: decimal; padding-inline-start: 1.3em; } .prose-page :is(h2, h3) { font-weight: 600; margin-top: 1.5em; } .prose-page a { color: var(--primary-text); text-decoration: underline; }
+  .prose { max-width: 68ch; line-height: 1.7; } .prose > * + * { margin-top: 1em; } .prose :is(h1, h2, h3) { font-weight: 600; line-height: 1.3; margin-top: 1.6em; } .prose h2 { font-size: 1.375rem; } .prose h3 { font-size: 1.125rem; } .prose ul { list-style: disc; padding-inline-start: 1.25rem; } .prose ol { list-style: decimal; padding-inline-start: 1.25rem; } .prose a { color: var(--primary-text); text-decoration: underline; }
 }
-@media (max-width: 767px) { .control { font-size: 16px; min-height: 44px; } }
-@keyframes pop { from { opacity: 0; transform: translateY(6px); } }
-@keyframes slide { from { opacity: 0; transform: translateX(28px); } }
-@keyframes fade { from { opacity: 0; } }
-@keyframes pulse-soft { 50% { opacity: 0.45; } }
 @keyframes flap { from { transform: rotateX(-88deg); opacity: 0; } }
-.anim-pop { animation: pop 140ms ease-out; } .anim-slide { animation: slide 180ms ease-out; } .anim-fade { animation: fade 140ms ease-out; } .skeleton { background: var(--surface-2); border-radius: var(--radius); animation: pulse-soft 1.4s ease-in-out infinite; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-5px); background: var(--warn-soft); } }
+@keyframes draw { from { transform: scaleX(0); } }
+.anim-arrive { animation: arrive 260ms ease-out; } .anim-draw { transform-origin: left; animation: draw 420ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* Fingers need more room than a mouse, and phones zoom in on inputs below 16px. */
+@media (max-width: 767px) { .erp { --ant-control-height: 44px; --ant-control-height-sm: 40px; } input, textarea, select { font-size: 16px; } }
+/* Ant Design is told separately not to wait for animations, in design-system/theme. */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-@media print { .no-print { display: none !important; } body { background: #fff; } }
-.prose { max-width: 68ch; line-height: 1.7; }
-.prose > * + * { margin-top: 1em; }
-.prose h1, .prose h2, .prose h3 { font-weight: 650; line-height: 1.3; margin-top: 1.6em; text-wrap: balance; }
-.prose h2 { font-size: 1.375rem; } .prose h3 { font-size: 1.125rem; }
-.prose ul { list-style: disc; padding-inline-start: 1.25rem; } .prose ol { list-style: decimal; padding-inline-start: 1.25rem; }
-.prose a { color: var(--primary-text); text-decoration: underline; }
-.site { max-width: 72rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2rem); }
-select.control { appearance: none; padding-inline-end: 2.25rem; text-overflow: ellipsis; background-repeat: no-repeat; background-position: right 0.7rem center; background-size: 1rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8794' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+@media print { .no-print { display: none !important; } body { background: #fff; } @page { margin: 14mm; } }
+/* Headings of long lists stay in sight below the header. */
+@layer components { .erp-sticky thead th { position: sticky; top: 52px; z-index: 5; background: var(--surface) !important; } }
+
+/* A label sits right above its value, and further from the one before. */
+.facts th { padding-block-end: 0; }

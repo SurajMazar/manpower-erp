@@ -114,6 +114,8 @@ async fn passport_custody_is_complete_and_cannot_be_rewritten() {
     let number = format!("PA{}", unique());
     let p = t.post(&k, "/passports", passport(who, "physical", &number)).await.id();
     let other = t.candidate(&m).await;
+    let mut blank = passport(other, "physical", "PB000001"); blank["expiresOn"] = "".into();
+    assert_eq!(t.post(&k, "/passports", blank).await.is(422)["fields"]["expiresOn"], "This is required", "an empty date is explained at its field");
     assert_eq!(t.post(&k, "/passports", passport(other, "physical", &number.to_lowercase())).await.status, 409, "the same number again");
     let l = t.get(&k, "/passports").await.ok().to_string();
     assert!(!l.contains(&number), "lists never show the full number");

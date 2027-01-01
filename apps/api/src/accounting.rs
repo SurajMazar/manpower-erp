@@ -303,7 +303,7 @@ async fn one(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<Js
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Body { #[serde(rename = "type")] kind: String, date: NaiveDate, narration: String, #[serde(default)] reference: Option<String>, #[serde(default)] branch_id: Option<Uuid>, lines: Vec<Line>, #[serde(default)] version: Option<i32> }
-fn parse<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T> { serde_json::from_value(v.clone()).map_err(|e| Error::Bad(format!("The form is not complete: {e}"))) }
+fn parse<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T> { crate::http::read(v) }
 const MANUAL: &[&str] = &["journal", "payment", "receipt", "contra", "sales", "purchase", "credit_note", "debit_note", "adjustment", "opening"];
 async fn create(State(app): State<App>, a: Auth, headers: HeaderMap, Json(raw): Json<Value>) -> Result<(StatusCode, Json<Value>)> {
     let b: Body = parse(&raw)?;

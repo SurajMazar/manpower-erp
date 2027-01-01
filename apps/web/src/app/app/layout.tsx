@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Shell } from "@/components/shell";
+import { Shell } from "@/features/shell/shell";
 import { LookSync } from "@/components/look";
 import { Session } from "@/lib/session";
 import { site } from "@/lib/site";

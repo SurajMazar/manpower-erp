@@ -1,0 +1,56 @@
+"use client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState, type ReactNode } from "react";
+import { Button, Field, Form, Input, Loaded, Note, PageHeader, Select, Status, Switch, cn, type Tone } from "@/design-system";
+import { ChevronRight, Lock } from "@/design-system/icons";
+import { api, query, str, type Rec } from "@/lib/api";
+import { useApi, useForm, useMe } from "@/lib/session";
+import { Branding } from "./branding";
+import { Designs } from "./designs";
+import { Smtp } from "./mail";
+import { Images } from "./pictures";
+import { Storage } from "./storage";
+
+type Entry = { name: string; label: string; help: string; type: string; min?: number; max?: number; default?: unknown };
+type Group = { key: string; label: string; description: string; sensitive: boolean; fields: Entry[]; value: Rec };
+type Item = { key: string; label: string; about: string; find?: string; body: ReactNode };
+/** One list of everything that can be set, findable by the words on the fields themselves. */
+export function SettingsPage() {
+  const sp = useSearchParams(), router = useRouter(), { can } = useMe(), q = useApi<{ groups: Group[] }>("/settings"), ro = !can("settings.manage"), [find, setFind] = useState("");
+  const sections = useMemo<{ title: string; items: Item[] }[]>(() => [
+    { title: "Company", items: [{ key: "general", label: "Name", about: "As it appears on the website, in emails and on printed papers.", find: "company nepali currency time zone", body: <Company ro={ro} /> }, ...(q.data?.groups ?? []).map((g) => ({ key: g.key, label: g.label, about: g.description, find: g.fields.map((f) => `${f.label} ${f.help}`).join(" "), body: <GroupForm key={g.key} g={g} ro={ro} /> }))] },
+    { title: "Appearance", items: can("theme.manage") ? [{ key: "look", label: "Design", about: "Colours, typeface and spacing for the staff application, the website and the sign-in page.", find: "theme colour font radius sidebar density dark", body: <Designs /> }, { key: "logo", label: "Logo", about: "Shown in the menu, on the website and on printed papers.", find: "favicon browser icon picture", body: <Branding /> }] : [] },
+    { title: "Files", items: [{ key: "images", label: "Pictures", about: "What happens to a picture when it is uploaded. The defaults suit the web.", find: "image photo scan width height quality webp jpeg compress", body: <Images ro={ro} /> }, ...(can("storage.manage") ? [{ key: "storage", label: "File storage", about: "Where uploaded files are kept. They can move between storages while people work.", find: "s3 r2 google bucket disk", body: <Storage /> }] : [])] },
+    { title: "Connections", items: can("integration.manage") ? [{ key: "connections", label: "Overview", about: "Every outside service this system can use, and whether it does.", find: "gmail google single sign-on oidc payment sms whatsapp", body: <Connections /> }, { key: "mail", label: "Outgoing mail", about: "Invitations, password resets and notifications are sent through this server.", find: "smtp email sender password", body: <Smtp /> }] : [] },
+  ], [can, q.data, ro]);
+  const elsewhere = ([["user.view", "/app/users", "Users"], ["role.view", "/app/roles", "Roles and permissions"], ["branch.view", "/app/r/branches", "Branches"], ["workflow.view", "/app/workflows", "Workflows"], ["accounting.view", "/app/accounting/years", "Fiscal years"], ["audit.view", "/app/audit", "Audit log"], ["job.view", "/app/jobs", "System health"]] as const).filter(([p]) => can(p));
+  const t = find.trim().toLowerCase(), hit = (i: Item) => !t || `${i.label} ${i.about} ${i.find ?? ""}`.toLowerCase().includes(t), all = sections.flatMap((s) => s.items), now = all.find((i) => i.key === (sp.get("tab") ?? "general")) ?? all[0], go = (k: string) => router.replace(`/app/settings${query({ tab: k === "general" ? "" : k })}`, { scroll: false });
+  return <><PageHeader title="Settings" sub="They apply to the whole company. Your own preferences are under your name." />
+    <div className="grid items-start gap-x-10 gap-y-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <div className="lg:hidden"><Select aria-label="Section" value={now?.key ?? ""} onChange={go} options={all.map((i) => ({ value: i.key, label: i.label }))} /></div>
+      <nav aria-label="Settings" className="sticky top-16 max-lg:hidden"><Input type="search" aria-label="Find a setting" placeholder="Find a setting" value={find} onChange={(e) => setFind(e.target.value)} className="mb-3" />
+        {sections.map((s) => { const items = s.items.filter(hit); return items.length ? <div key={s.title} className="mb-4"><h2 className="mb-1 text-sm text-muted">{s.title}</h2><ul className="border-s">{items.map((i) => <li key={i.key}><button type="button" aria-current={i.key === now?.key ? "page" : undefined} onClick={() => go(i.key)} className={cn("-ms-px block min-h-8 w-full border-s-2 border-transparent ps-3 text-start hover:text-primary-text", i.key === now?.key && "border-primary font-medium text-primary-text")}>{i.label}</button></li>)}</ul></div> : null; })}
+        {t && !all.some(hit) && <p className="text-sm text-muted">Nothing is called that.</p>}
+        {elsewhere.length > 0 && !t && <><h2 className="mb-1 text-sm text-muted">On their own pages</h2><ul className="border-s">{elsewhere.map(([, h, l]) => <li key={h}><Link href={h} className="flex min-h-8 items-center justify-between gap-2 ps-3 hover:text-primary-text">{l}<ChevronRight className="text-xs text-muted" /></Link></li>)}</ul></>}</nav>
+      <div className="min-w-0">{now && <><h2 className="text-xl font-semibold">{now.label}</h2><p className="mb-5 max-w-prose text-muted">{now.about}</p></>}{ro && <Note className="mb-5">You can look at the settings. Changing them needs another permission.</Note>}{now?.key === "general" || !q.isPending ? now?.body : <Loaded q={q}>{() => null}</Loaded>}</div>
+    </div></>;
+}
+function Company({ ro }: { ro: boolean }) { const q = useApi("/organization"); return <Loaded q={q}>{(o) => <CompanyForm o={o} ro={ro} />}</Loaded>; }
+function CompanyForm({ o, ro }: { o: Rec; ro: boolean }) {
+  const f = useForm({ name: str(o.name), nameNe: str(o.name_ne) }, (v) => api("PATCH", "/organization", { name: v.name, nameNe: v.nameNe || null }), "Saved");
+  return <Form className="grid max-w-xl gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label="Name" required error={f.errors.name}><Input disabled={ro} value={f.v.name} onChange={(e) => f.set("name", e.target.value)} /></Field><Field label="Name in Nepali" error={f.errors.nameNe}><Input disabled={ro} lang="ne" value={f.v.nameNe} onChange={(e) => f.set("nameNe", e.target.value)} /></Field>{!ro && <Button type="submit" look="primary" className="justify-self-start" busy={f.busy}>Save the name</Button>}
+    <dl className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-3">{([["Country", o.country], ["Base currency", o.currency], ["Time zone", o.timezone]] as const).map(([k, v]) => <div key={k}><dt className="flex items-center gap-1.5 text-sm text-muted"><Lock className="text-xs" />{k}</dt><dd className="num">{str(v)}</dd></div>)}</dl><p className="text-sm text-muted">These three were fixed when the system was set up, because the books depend on them.</p></Form>;
+}
+function GroupForm({ g, ro }: { g: Group; ro: boolean }) {
+  const shape = (v: Rec): Rec => Object.fromEntries(g.fields.map((e) => [e.name, e.type === "int" ? Number(v[e.name]) : e.type === "amount" ? str(v[e.name]) : v[e.name]]));
+  const f = useForm<Rec>(g.value, (v) => api("PUT", `/settings/${g.key}`, shape(v)), "Saved"), dirty = g.fields.some((e) => str(f.v[e.name]) !== str(g.value[e.name])), given = g.fields.filter((e) => e.default !== undefined), away = given.some((e) => str(f.v[e.name]) !== str(e.default));
+  const hint = (e: Entry) => [e.help, e.min !== undefined && e.max !== undefined ? `${e.min} to ${e.max}` : "", e.default !== undefined && str(f.v[e.name]) !== str(e.default) && str(e.default) ? `normally ${str(e.default)}` : ""].filter(Boolean).join(" · ");
+  return <Form className="grid max-w-xl gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}{g.sensitive && !ro && <p className="flex items-center gap-2 text-sm text-muted"><Lock />Saving asks for your password again.</p>}{g.fields.map((e) => e.type === "bool" ? <Switch key={e.name} label={e.label} hint={e.help} checked={f.v[e.name] === true} disabled={ro} onChange={(v) => f.set(e.name, v)} /> : <Field key={e.name} label={e.label} help={hint(e)} error={f.errors[e.name]}><Input disabled={ro} className={e.type === "int" || e.type === "amount" ? "num max-w-48" : ""} type={e.type === "email" ? "email" : "text"} inputMode={e.type === "int" ? "numeric" : e.type === "amount" ? "decimal" : undefined} value={str(f.v[e.name])} onChange={(x) => f.set(e.name, x.target.value)} /></Field>)}{!ro && <div className="flex flex-wrap gap-2"><Button type="submit" look="primary" busy={f.busy} disabled={!dirty}>Save</Button>{away && <Button look="quiet" onClick={() => f.setV((o) => ({ ...o, ...Object.fromEntries(given.map((e) => [e.name, e.default])) }))}>Use the normal values</Button>}</div>}</Form>;
+}
+/** States only what the server reports. Services that were never built are named as such. */
+function Connections() {
+  const mail = useApi<{ settings: Rec | null }>("/settings/smtp"), box = useApi<{ available: boolean; items: unknown[] }>("/mailboxes"), sso = useApi<{ oidc: string | null }>("/auth/options"), { can } = useMe(), store = useApi<{ items: { name: string; kind: string; is_active: boolean }[] }>(can("storage.manage") ? "/storage/providers" : null), active = store.data?.items.find((x) => x.is_active);
+  const rows: [string, string, Tone, string, string?][] = [["Outgoing mail", "Invitations, resets and notifications", mail.data?.settings ? "ok" : "warn", mail.data?.settings ? `Through ${str(mail.data.settings.host)}` : "Not set up", "/app/settings?tab=mail"], ["Gmail", "Read mail here and link it to records. Needs a Google client in the server configuration", box.data?.available ? (box.data.items.length ? "ok" : "info") : "muted", box.data?.available ? `${box.data.items.length} connected` : "Not configured on the server", "/app/email"], ["Single sign-on", "Staff sign in with the company's account. Set in the server configuration", sso.data?.oidc ? "ok" : "muted", sso.data?.oidc ?? "Not configured on the server"], ...(active ? [["File storage", "Where uploads are kept", "ok", active.name, "/app/settings?tab=storage"] as [string, string, Tone, string, string]] : [])];
+  return <><ul className="divide-y border-y">{rows.map(([n, about, tone, state, href]) => <li key={n} className="grid items-center gap-x-6 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_16rem_4rem]"><div><p className="font-medium">{n}</p><p className="text-sm text-muted">{about}</p></div><Status tone={tone}>{state}</Status>{href ? <Link href={href} className="text-primary-text underline underline-offset-2 sm:justify-self-end">Open</Link> : null}</li>)}</ul><p className="mt-4 max-w-prose text-sm text-muted">Online payments, SMS, WhatsApp and Viber are not part of this version. Payments are recorded by hand under Money.</p></>;
+}

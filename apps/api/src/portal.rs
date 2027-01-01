@@ -151,11 +151,19 @@ async fn access(State(app): State<App>, c: Candidate, Path(id): Path<Uuid>, Json
     Ok(Json(out))
 }
 /// Stage names come from the workflow version. Internal reasons are shown only for a final result.
-const APPLICATION: &str = "select a.id, a.number, v.title, v.title_ne, v.slug, d.country, a.stage_kind, a.created_at, a.stage_since, coalesce((select s->>'name' from jsonb_array_elements(w.graph->'stages') s where s->>'key' = a.stage), a.stage) as stage, case when a.stage_kind = 'withdrawn' then a.outcome_reason end as outcome_reason from applications a join vacancies v on v.id = a.vacancy_id join demands d on d.id = a.demand_id join workflow_versions w on w.id = a.workflow_version_id where a.candidate_id = $1";
-async fn list(State(app): State<App>, c: Candidate) -> Result<Json<Value>> { let mut tx = app.tx(c.auth.org).await?; Ok(Json(json!({"items": rows!(&mut tx, format!("{APPLICATION} order by a.created_at desc"), c.id)?}))) }
+const APPLICATION: &str = "select a.id, a.number, v.title, v.title_ne, v.slug, d.country, a.stage_kind, a.created_at, a.stage_since, coalesce((select s->>'name' from jsonb_array_elements(w.graph->'stages') s where s->>'key' = a.stage), a.stage) as stage, a.stage as stage_key, w.graph, case when a.stage_kind = 'withdrawn' then a.outcome_reason end as outcome_reason from applications a join vacancies v on v.id = a.vacancy_id join demands d on d.id = a.demand_id join workflow_versions w on w.id = a.workflow_version_id where a.candidate_id = $1";
+async fn list(State(app): State<App>, c: Candidate) -> Result<Json<Value>> { let mut tx = app.tx(c.auth.org).await?; Ok(Json(json!({"items": rows!(&mut tx, format!("{APPLICATION} order by a.created_at desc"), c.id)?.into_iter().map(placed).collect::<Result<Vec<_>>>()?}))) }
+/// Candidates see which of the five legs they are on. The steps and rules of the workflow stay inside the office.
+fn placed(mut a: Value) -> Result<Value> {
+    let g: erp_domain::workflow::Graph = serde_json::from_value(a["graph"].take())?;
+    let leg = a["stage_key"].as_str().and_then(|k| crate::desk::legs(&g).get(k).copied());
+    a["leg"] = json!(leg);
+    if let Some(o) = a.as_object_mut() { o.remove("graph"); o.remove("stage_key"); }
+    Ok(a)
+}
 async fn one(State(app): State<App>, c: Candidate, Path(id): Path<Uuid>) -> Result<Json<Value>> {
     let mut tx = app.tx(c.auth.org).await?;
-    let mut a = row!(&mut tx, format!("{APPLICATION} and a.id = $2"), c.id, id)?;
+    let mut a = placed(row!(&mut tx, format!("{APPLICATION} and a.id = $2"), c.id, id)?)?;
     a["history"] = rows!(&mut tx, "select e.at, coalesce((select s->>'name' from jsonb_array_elements(w.graph->'stages') s where s->>'key' = e.to_stage), e.to_stage) as stage from application_events e join workflow_versions w on w.id = e.version_id where e.application_id = $1 order by e.at", id)?.into();
     a["interviews"] = rows!(&mut tx, "select round_name, starts_at, mode, location, meeting_url, status from interviews where application_id = $1 and archived_at is null order by starts_at", id)?.into();
     a["medicals"] = rows!(&mut tx, "select provider, appointment_at, status from medicals where application_id = $1 and archived_at is null order by created_at", id)?.into();

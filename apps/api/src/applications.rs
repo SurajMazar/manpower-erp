@@ -15,16 +15,21 @@ pub fn routes() -> Router<App> {
 }
 
 // ---- workflows ----
+/// The steps with the part of the journey each belongs to.
+fn with_legs(g: &Graph) -> Value { let l = crate::desk::legs(g); g.stages.iter().map(|s| json!({"key": s.key, "name": s.name, "kind": s.kind, "leg": l.get(&s.key)})).collect::<Vec<_>>().into() }
 async fn workflows(State(app): State<App>, a: Auth) -> Result<Json<Value>> {
     a.require("workflow.view")?;
     let mut tx = app.tx(a.org).await?;
-    Ok(Json(json!({"items": rows!(&mut tx, "select w.id, w.name, w.country, w.branch_id, b.name as branch_name, w.is_default, (select version from workflow_versions v where v.workflow_id = w.id and v.status = 'published') as published_version, exists(select 1 from workflow_versions v where v.workflow_id = w.id and v.status = 'draft') as has_draft, (select count(*) from applications a join workflow_versions v on v.id = a.workflow_version_id where v.workflow_id = w.id and a.stage_kind in ('start','normal','selected')) as active_applications from workflows w left join branches b on b.id = w.branch_id where w.archived_at is null order by w.name")?})))
+    let mut items = rows!(&mut tx, "select w.id, w.name, w.country, w.branch_id, b.name as branch_name, w.is_default, (select version from workflow_versions v where v.workflow_id = w.id and v.status = 'published') as published_version, exists(select 1 from workflow_versions v where v.workflow_id = w.id and v.status = 'draft') as has_draft, (select graph from workflow_versions v where v.workflow_id = w.id order by (v.status = 'published') desc, v.version desc limit 1) as graph, (select count(*) from applications a join workflow_versions v on v.id = a.workflow_version_id where v.workflow_id = w.id and a.stage_kind in ('start','normal','selected')) as active_applications from workflows w left join branches b on b.id = w.branch_id where w.archived_at is null order by w.name")?;
+    for w in &mut items { let g: Graph = serde_json::from_value(w["graph"].take())?; w["stages"] = with_legs(&g); w.as_object_mut().map(|o| o.remove("graph")); }
+    Ok(Json(json!({"items": items})))
 }
 async fn workflow_one(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<Json<Value>> {
     a.require("workflow.view")?;
     let mut tx = app.tx(a.org).await?;
     let mut w = row!(&mut tx, "select id, name, country, branch_id, is_default from workflows where id = $1", id)?;
     w["versions"] = rows!(&mut tx, "select v.id, v.version, v.status, v.graph, v.published_at, (select count(*) from applications a where a.workflow_version_id = v.id and a.stage_kind in ('start','normal','selected')) as active_applications from workflow_versions v where v.workflow_id = $1 order by v.version desc", id)?.into();
+    for v in w["versions"].as_array_mut().into_iter().flatten() { let g: Graph = serde_json::from_value(v["graph"].clone())?; v["stages"] = with_legs(&g); }
     Ok(Json(w))
 }
 #[derive(Deserialize)]
@@ -199,7 +204,8 @@ async fn board(State(app): State<App>, a: Auth, Query(q): Query<BoardQ>) -> Resu
     let Some(version) = q.version_id.or_else(|| versions.first().and_then(|v| v["id"].as_str()).and_then(|s| s.parse().ok())) else { return Ok(Json(json!({"versions": [], "columns": []}))) };
     let g: Graph = serde_json::from_value(sqlx::query_scalar("select graph from workflow_versions where id = $1").bind(version).fetch_one(&mut *tx).await?)?;
     let cards = rows!(&mut tx, format!("select * from (select {LIST}, row_number() over (partition by t.stage order by t.stage_since desc) as rank, count(*) over (partition by t.stage) as in_stage from {JOIN} where {scope} and t.workflow_version_id = $1 and ($2::uuid is null or t.vacancy_id = $2) and ($3::uuid is null or t.assigned_to = $3)) z where rank <= 50"), version, q.vacancy_id, q.mine.unwrap_or(false).then_some(a.user))?;
-    let columns: Vec<Value> = g.stages.iter().map(|s| { let c: Vec<&Value> = cards.iter().filter(|c| c["stage"] == s.key).collect(); json!({"key": s.key, "name": s.name, "kind": s.kind, "count": c.first().map_or(0, |c| c["in_stage"].as_i64().unwrap_or(0)), "cards": c}) }).collect();
+    let legs = crate::desk::legs(&g);
+    let columns: Vec<Value> = g.stages.iter().map(|s| { let c: Vec<&Value> = cards.iter().filter(|c| c["stage"] == s.key).collect(); json!({"key": s.key, "name": s.name, "kind": s.kind, "leg": legs.get(&s.key), "count": c.first().map_or(0, |c| c["in_stage"].as_i64().unwrap_or(0)), "cards": c}) }).collect();
     Ok(Json(json!({"versions": versions, "version": version, "columns": columns, "moves": g.transitions})))
 }
 
@@ -278,7 +284,8 @@ async fn one(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<Js
         moves.push(json!({"to": t.to, "name": s.name, "label": t.label, "kind": s.kind, "requiresApproval": t.requires_approval, "blockers": stage_blockers(&app, &mut tx, id, &l, &t.to).await?}));
     }
     r["moves"] = if a.can("application.move") { moves.into() } else { json!([]) };
-    r["stages"] = serde_json::to_value(l.graph.stages.iter().map(|s| json!({"key": s.key, "name": s.name, "kind": s.kind})).collect::<Vec<_>>())?;
+    let legs = crate::desk::legs(&l.graph);
+    r["stages"] = serde_json::to_value(l.graph.stages.iter().map(|s| json!({"key": s.key, "name": s.name, "kind": s.kind, "leg": legs.get(&s.key)})).collect::<Vec<_>>())?;
     r["history"] = rows!(&mut tx, "select e.id, e.from_stage, e.to_stage, e.reason, e.at, u.name as actor_name from application_events e left join users u on u.id = e.actor_id where e.application_id = $1 order by e.at desc, e.id", id)?.into();
     r["pendingMove"] = rows!(&mut tx, "select r.id, r.to_stage, r.reason, r.requested_by, u.name as requested_by_name, r.created_at from move_requests r join users u on u.id = r.requested_by where r.application_id = $1 and r.status = 'pending'", id)?.into_iter().next().unwrap_or(Value::Null);
     Ok(Json(r))

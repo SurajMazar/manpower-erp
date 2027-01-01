@@ -202,6 +202,7 @@ pub async fn setting(tx: &mut Tx, org: Uuid, key: &str) -> Result<Option<Value>>
 /// Something happened that people may want to hear about. Delivered by the worker after commit.
 pub struct Notice<'a> { pub event: &'a str, pub category: &'a str, pub title: String, pub link: String, pub permission: Option<&'a str>, pub users: Vec<Uuid>, pub branch: Option<Uuid>, pub key: String }
 pub async fn notify(tx: &mut Tx, org: Uuid, n: Notice<'_>) -> Result<()> {
+    debug_assert!(crate::jobs::CATEGORIES.contains(&n.category), "nobody could filter or mute the category {}", n.category);
     enqueue(tx, org, "notify", json!({"event": n.event, "category": n.category, "title": n.title, "link": n.link, "permission": n.permission, "users": n.users, "branch": n.branch, "key": n.key}), Some(format!("notify:{}", n.key))).await
 }
 pub async fn enqueue(tx: &mut Tx, org: Uuid, kind: &str, payload: Value, dedupe: Option<String>) -> Result<()> {

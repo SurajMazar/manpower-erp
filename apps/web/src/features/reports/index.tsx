@@ -1,0 +1,11 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { Empty, Input, Loaded, PageHeader } from "@/design-system";
+import { useApi, useMe } from "@/lib/session";
+const ABOUT: Record<string, string> = { daybook: "Every posted line, day by day", "general-ledger": "One account from opening to closing balance", "party-ledger": "One candidate, employer, vendor or colleague", "cash-book": "Money in and out of the till", "bank-book": "Money in and out of the bank", "trial-balance": "Opening, movement and closing of every account", "profit-loss": "Income, expense and the result", "balance-sheet": "What we have, and where it came from", "cash-flow": "Where the money went", "receivables-ageing": "Who owes us, and for how long", "payables-ageing": "Whom we owe, and for how long" };
+/** A table of contents, not a wall of boxes. */
+export function ReportsPage() {
+  const q = useApi<{ items: { key: string; title: string; titleNe: string; group: string }[] }>("/reports"), { view } = useMe(), [t, setT] = useState("");
+  return <><PageHeader title="Reports" sub="Every figure comes from the records. Nothing is estimated." actions={<Input type="search" aria-label="Search reports" placeholder="Search reports" value={t} onChange={(e) => setT(e.target.value)} className="sm:w-64" />} /><Loaded q={q}>{(d) => { const list = d.items.filter((r) => `${r.title} ${r.titleNe} ${ABOUT[r.key] ?? ""}`.toLowerCase().includes(t.toLowerCase())); return list.length ? <div className="columns-1 gap-x-12 lg:columns-2">{[...new Set(list.map((r) => r.group))].map((g) => <section key={g} className="mb-8 break-inside-avoid"><h2 className="border-b-2 border-ink pb-1.5 text-lg font-semibold">{g}</h2><ul>{list.filter((r) => r.group === g).map((r) => <li key={r.key} className="border-b border-dotted border-line-strong"><Link className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 py-2 hover:bg-surface-2" href={`/app/reports/${r.key}`}><span className="font-medium">{view.lang === "ne" ? r.titleNe : r.title}</span>{ABOUT[r.key] && <span className="text-sm text-muted">{ABOUT[r.key]}</span>}</Link></li>)}</ul></section>)}</div> : <Empty title="No report matches" />; }}</Loaded></>;
+}

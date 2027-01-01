@@ -64,6 +64,12 @@ fn conditions(a: &Auth, def: &Resource, p: &Params, q: &mut QueryBuilder<Postgre
                 let d: chrono::NaiveDate = v.parse().map_err(|_| Error::Bad("Enter the date as YYYY-MM-DD".into()))?;
                 q.push(if name == "created_from" { " and t.created_at >= " } else { " and t.created_at < 1 + " }).push_bind(d).push("::date");
             }
+            _ if name.ends_with("_from") || name.ends_with("_to") => {
+                let (n, first) = name.strip_suffix("_from").map_or_else(|| (name.trim_end_matches("_to"), false), |n| (n, true));
+                let f = def.field(n).filter(|f| f.list && matches!(f.kind, Kind::Date | Kind::DateTime) && allowed(a, f)).ok_or_else(|| Error::Bad(format!("{n} cannot be used as a filter")))?;
+                let d: chrono::NaiveDate = v.parse().map_err(|_| Error::Bad("Enter the date as YYYY-MM-DD".into()))?;
+                q.push(" and (t.").push(f.name).push(if f.kind == Kind::DateTime { " at time zone 'Asia/Kathmandu')::date " } else { ")::date " }).push(if first { ">= " } else { "<= " }).push_bind(d).push("::date");
+            }
             _ => {
                 let f = def.field(name).filter(|f| (f.filter || f.kind == Kind::Ref) && allowed(a, f)).ok_or_else(|| Error::Bad(format!("{name} cannot be used as a filter")))?;
                 q.push(" and t.").push(f.name).push(" = ").push_bind(v.clone()).push("::").push(f.sql_type());
