@@ -42,6 +42,19 @@ export async function api<T = Rec>(method: string, path: string, body?: unknown,
   const t = await r.text();
   return (t ? JSON.parse(t) : null) as T;
 }
+/** Sends a form with files and reports how much has left, which `fetch` cannot do. */
+export function sendFile<T = Rec>(path: string, body: FormData, onPart: (percent: number) => void, retried = false): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(); x.open("POST", `/api/v1${path}`); if (csrf) x.setRequestHeader("x-csrf-token", csrf);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onPart((e.loaded / e.total) * 100); };
+    x.onerror = () => reject(new ApiError(0, "offline", "There is no connection to the server. Check your network and try again"));
+    x.onload = () => {
+      if (x.status >= 200 && x.status < 300) { resolve((x.responseText ? JSON.parse(x.responseText) : null) as T); return; }
+      void fail(new Response(x.responseText, { status: x.status })).catch(async (e: unknown) => { if (e instanceof ApiError && e.code === "step_up_required" && !retried && (await useStepUp.getState().ask())) sendFile<T>(path, body, onPart, true).then(resolve, reject); else reject(e instanceof Error ? e : new Error("The file did not arrive")); });
+    };
+    x.send(body);
+  });
+}
 /** Opens a PDF or other file the API makes, without leaving a token in the address bar. */
 export async function openFile(path: string, method = "GET", body?: unknown, name?: string): Promise<void> {
   const r = await raw(method, path, body, {}); const url = URL.createObjectURL(await r.blob());

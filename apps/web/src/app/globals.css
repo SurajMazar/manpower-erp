@@ -50,3 +50,5 @@
 @media (max-width: 767px) { .erp { --ant-control-height: 44px; --ant-control-height-sm: 40px; } input, textarea, select { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print { .no-print { display: none !important; } body { background: #fff; } @page { margin: 14mm; } }
+/* Headings of long lists stay in sight below the header. */
+@layer components { .erp-sticky thead th { position: sticky; top: 52px; z-index: 5; background: var(--surface) !important; } }

@@ -37,7 +37,7 @@ export function Transitions({ def, row, primary }: { def: ResourceDef; row: Rec;
   const qc = useQueryClient(), all = ((row._actions as Rec | undefined)?.transitions ?? []) as { to: string; label: string; reason: boolean }[];
   const bad = (to: string) => /reject|cancel|blacklist|inactive|withdraw|terminate|archiv|unfit|expire|suspend|noshow|no_show/.test(to);
   // The step forward comes first and is highlighted. Steps back ask for a reason.
-  const forward = (t: { to: string; reason: boolean }) => !t.reason && !bad(t.to), list = [...all.filter(forward), ...all.filter((t) => !forward(t))];
+  const place = (k: unknown) => def.states.findIndex((s) => s.key === k), forward = (t: { to: string; reason: boolean }) => !t.reason && !bad(t.to) && place(t.to) > place(row.status), list = [...all.filter(forward), ...all.filter((t) => !forward(t))];
   return <>{list.map((t, i) => <Button key={t.to} look={primary && i === 0 && forward(t) ? "primary" : "plain"} onClick={() => confirm({ title: t.label, text: <>The status changes to “{def.states.find((s) => s.key === t.to)?.label ?? t.to}”.</>, action: t.label, danger: bad(t.to), reason: t.reason, run: async (reason) => { await api("POST", `/${def.name}/${str(row.id)}/transition`, { to: t.to, ...(reason ? { reason } : {}) }); toast(`${def.label}: ${t.label.toLowerCase()} done`); await qc.invalidateQueries(); } })}>{t.label}</Button>)}</>;
 }
 export const useDef = (name: string) => { const m = useMeta(); return { meta: m, def: m.data?.resources.find((r) => r.name === name) }; };
@@ -45,3 +45,9 @@ export const listFields = (def: ResourceDef): FieldDef[] => def.fields.filter((f
 /** Everything that links to this record, as [resource, field] pairs taken from the definitions. */
 export function useChildren(name: string) { const { can } = useMe(), m = useMeta().data; return (m?.resources ?? []).filter((r) => can(`${r.permission}.view`)).flatMap((r) => r.fields.filter((f) => f.reference === name).map((f) => ({ def: r, field: f.name }))); }
 export const useRecord = (resource: string, id: string) => useApi(`/${resource}/${id}`);
+/** The states a record passes when all goes well: always the nearest step forward. */
+export function usualWay(def: ResourceDef): { key: string; label: string }[] {
+  const out: string[] = []; let at = def.states[0]?.key; const order = (k: string) => def.states.findIndex((s) => s.key === k), bad = /reject|cancel|blacklist|inactive|withdraw|unfit|expire|suspend|no_show|correction|failed|superseded|left|lost|closed$/;
+  while (at && !out.includes(at)) { out.push(at); const from = at; at = def.transitions.filter((t) => t.from === from && !t.reason && !bad.test(t.to) && order(t.to) > order(from)).sort((a, b) => order(a.to) - order(b.to))[0]?.to; }
+  return out.map((k) => ({ key: k, label: def.states.find((s) => s.key === k)?.label ?? k }));
+}

@@ -1,0 +1,24 @@
+"use client";
+import Link from "next/link";
+import { StatusBadge } from "@/components/fields";
+import { LinkButton, Loaded, PageHeader, Panel, Table, cn } from "@/design-system";
+import { Plus } from "@/design-system/icons";
+import { Position, ResultChart, useMoney } from "@/features/desk/widgets";
+import { str, type Page, type Rec } from "@/lib/api";
+import { date, money, today, words } from "@/lib/format";
+import { useApi, useMe } from "@/lib/session";
+
+type Period = { id: string; name: string; starts_on: string; ends_on: string; locked_at: string | null };
+const days = (d: string) => Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
+/** The first page of the books: where we stand, what waits, who owes us, and how far the year is. */
+export function BooksPage() {
+  const { me, can, view } = useMe(), sum = useMoney(), waiting = useApi<Page>("/accounting/vouchers?status=submitted"), drafts = useApi<Page>("/accounting/vouchers?status=draft"), owed = useApi<Page>("/accounting/invoices?open=true"), years = useApi<{ items: (Rec & { periods: Period[] })[] }>("/accounting/fiscal-years"), now = today(), year = years.data?.items.find((y) => str(y.starts_on) <= now && str(y.ends_on) >= now);
+  const late = (owed.data?.items ?? []).filter((i) => i.kind === "sales").sort((a, b) => str(a.due_on).localeCompare(str(b.due_on))), todo = [...(waiting.data?.items ?? []), ...(drafts.data?.items ?? [])].slice(0, 6);
+  return <><PageHeader title="The books" sub={`${me.organization.name}, in ${me.organization.currency}`} actions={<><LinkButton href="/app/reports/daybook">Daybook</LinkButton>{can("accounting.settlement.create") && <LinkButton href="/app/accounting/settlements?new=receipt">Record a receipt</LinkButton>}{can("accounting.voucher.create") && <LinkButton look="primary" href="/app/accounting/vouchers/new"><Plus />New voucher</LinkButton>}</>} />
+    <Loaded q={sum} rows={4}>{(d) => <Position d={d} currency={me.organization.currency} view={view} />}</Loaded>
+    {year && <section aria-label="Fiscal year" className="mt-7"><div className="flex items-baseline justify-between gap-3"><h2 className="font-semibold">Fiscal year {str(year.name)}</h2><Link href="/app/accounting/years" className="text-sm text-primary-text hover:underline">Months and closing</Link></div><ol className="mt-2 grid grid-cols-6 gap-[3px] md:grid-cols-12">{year.periods.map((p) => { const on = p.starts_on <= now && p.ends_on >= now, past = p.ends_on < now; return <li key={p.id} className={cn("border-t-[5px] pt-1", on ? "border-stamp" : p.locked_at ? "border-ink" : past ? "border-warn" : "border-line")}><span className={cn("block truncate text-xs", on ? "font-semibold" : "text-muted")}>{p.name.split(" ")[0]}</span><span className="block truncate text-xs text-muted">{p.locked_at ? "Locked" : on ? "Now" : past ? "Still open" : ""}</span></li>; })}</ol></section>}
+    <div className="mt-8 grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><Panel title="Income and expense by month"><ResultChart /></Panel>
+      <Panel title="Vouchers to finish" actions={<Link className="text-sm text-primary-text hover:underline" href="/app/accounting/vouchers">All vouchers</Link>}><Loaded q={drafts} rows={4}>{() => todo.length ? <ul>{todo.map((v) => <li key={str(v.id)} className="border-b border-dotted border-line-strong"><Link href={`/app/accounting/vouchers/${str(v.id)}`} className="flex items-baseline justify-between gap-4 py-2 hover:bg-surface-2"><span className="min-w-0"><span className="block truncate font-medium">{str(v.narration)}</span><span className="flex flex-wrap gap-x-3 text-sm text-muted"><StatusBadge value={v.status} />{words(v.type)}, {date(v.date, view)}</span></span><span className="num shrink-0">{money(v.total)}</span></Link></li>)}</ul> : <p className="text-muted">Every voucher is posted.</p>}</Loaded></Panel></div>
+    <Panel className="mt-8" title="Who owes us, oldest first" actions={<Link className="text-sm text-primary-text hover:underline" href="/app/reports/receivables-ageing">Ageing report</Link>}><Loaded q={owed} rows={4}>{() => late.length ? <Table caption="Open sales invoices" rows={late.slice(0, 8)} rowKey={(r) => str(r.id)} href={(r) => `/app/accounting/invoices/${str(r.id)}`} columns={[{ key: "p", label: "Name", cell: (r) => str(r.party) }, { key: "n", label: "Invoice", cell: (r) => <span className="num whitespace-nowrap">{str(r.number)}</span> }, { key: "u", label: "Due", cell: (r) => { const n = r.due_on ? days(str(r.due_on)) : 0; return <span className={cn("whitespace-nowrap", n > 0 && "font-medium text-danger")}>{r.due_on ? (n > 0 ? `${n} ${n === 1 ? "day" : "days"} late` : date(r.due_on, view)) : "–"}</span>; } }, { key: "o", label: "Open", align: "end", cell: (r) => money(r.outstanding, str(r.currency) === me.organization.currency ? undefined : str(r.currency)) }]} /> : <p className="text-muted">Nobody owes the office anything.</p>}</Loaded></Panel>
+    </>;
+}

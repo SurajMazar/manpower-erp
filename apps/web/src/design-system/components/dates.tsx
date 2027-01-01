@@ -14,7 +14,7 @@ const Which = ({ bs }: { bs: boolean }) => <span className="num text-[10px] font
 type Props = { value: string; onChange: (v: string) => void; view: View; disabled?: boolean; min?: string; max?: string; "aria-label"?: string; bare?: boolean };
 /** A day. It is always stored as an AD date; the person picks it in the calendar they work with and sees the other one below. */
 export function DateField({ value, onChange, view, disabled, min, max, bare, ...p }: Props) {
-  const f = useField(), bs = view.calendar === "bs", note = value ? otherCalendar(value, view) : "", common = { ...f, ...p, disabled: disabled ?? false, className: "w-full", format: DAY, prefix: <Which bs={bs} />, placeholder: bs ? "2083-01-15" : "2026-04-28", preserveInvalidOnBlur: true };
+  const f = useField(), bs = view.calendar === "bs", note = value ? otherCalendar(value, view) : "", common = { ...f, ...p, disabled: disabled ?? false, className: "w-full", format: DAY, prefix: <Which bs={bs} />, placeholder: "YYYY-MM-DD", preserveInvalidOnBlur: true };
   return <div>{bs ? <NepaliPicker {...common} value={value ? fromAd(value) : null} onChange={(v) => onChange(v ? adOf(v) : "")} {...(min ? { minDate: fromAd(min) ?? undefined } : {})} {...(max ? { maxDate: fromAd(max) ?? undefined } : {})} /> : <DatePicker {...common} value={value ? dayjs(value, DAY) : null} onChange={(v: Dayjs | null) => onChange(v ? v.format(DAY) : "")} {...(min ? { minDate: dayjs(min, DAY) } : {})} {...(max ? { maxDate: dayjs(max, DAY) } : {})} />}{!bare && note && note !== " BS" && <p className="num mt-1 text-xs text-muted">{note}</p>}</div>;
 }
 /** A day and a time in Nepal, whatever the clock of this computer says. */

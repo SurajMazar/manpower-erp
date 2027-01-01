@@ -1,7 +1,7 @@
 "use client";
 import { QueryClient, QueryClientProvider, keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { Form, Button, Dialog, Field, Input, Loaded, toast } from "@/design-system";
+import { Form, Button, Dialog, Field, Input, Loaded, toast, useGuard } from "@/design-system";
 import { ApiError, api, setCsrf, useStepUp, type Rec } from "./api";
 import type { View } from "./format";
 
@@ -36,11 +36,13 @@ export function useAct() {
 }
 /** Form state with errors from the server placed at their fields. */
 export function useForm<V extends Rec>(initial: V, send: (v: V) => Promise<unknown>, done?: string, after?: (r: unknown) => void) {
-  const qc = useQueryClient(); const [v, setV] = useState<V>(initial), [errors, setErrors] = useState<Record<string, string>>({}), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const set = useCallback((k: keyof V & string, x: unknown) => { setV((o) => ({ ...o, [k]: x })); setErrors((e) => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n; }); }, []);
+  const qc = useQueryClient(); const [v, write] = useState<V>(initial), [errors, setErrors] = useState<Record<string, string>>({}), [error, setError] = useState(""), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
+  useGuard(dirty);
+  const setV = useCallback((n: V | ((o: V) => V)) => { setDirty(true); write(n); }, []);
+  const set = useCallback((k: keyof V & string, x: unknown) => { setV((o) => ({ ...o, [k]: x })); setErrors((e) => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n; }); }, [setV]);
   const submit = async () => {
     if (busy) return; setBusy(true); setError(""); setErrors({});
-    try { const r = await send(v); if (done) toast(done); await qc.invalidateQueries(); after?.(r); }
+    try { const r = await send(v); setDirty(false); if (done) toast(done); await qc.invalidateQueries(); after?.(r); }
     catch (x) { if (x instanceof ApiError) { setErrors(x.fields); setError(x.message); requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); } else setError("This did not work. Try again"); }
     finally { setBusy(false); }
   };

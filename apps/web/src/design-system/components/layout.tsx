@@ -1,8 +1,9 @@
 "use client";
 import { Descriptions, Tabs as AntTabs } from "antd";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { ChevronLeft } from "../icons";
+import { usePhone } from "../hooks/use-media";
 import { cn } from "../utils/cn";
 
 export function PageHeader({ title, sub, actions, back }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
@@ -14,4 +15,11 @@ export const Panel = ({ title, actions, children, className, aside }: { title?: 
 export const Split = ({ children, aside, width = "20rem" }: { children: ReactNode; aside: ReactNode; width?: string }) => <div className="grid items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_var(--aside)]" style={{ "--aside": width } as React.CSSProperties}><div className="grid min-w-0 gap-7">{children}</div><aside className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-1">{aside}</aside></div>;
 const blank = (v: ReactNode) => v === null || v === undefined || v === "";
 export const KeyValue = ({ items, wide, one }: { items: [ReactNode, ReactNode][]; wide?: boolean; one?: boolean }) => <Descriptions size="small" layout={one ? "horizontal" : "vertical"} colon={false} column={one ? 1 : wide ? { xs: 1, sm: 2, xl: 3 } : { xs: 1, sm: 2 }} styles={one ? { label: { width: "42%" } } : { label: { fontSize: 12, paddingBottom: 0 } }} items={items.map(([k, v], i) => ({ key: i, label: k, children: <span className="whitespace-pre-line [overflow-wrap:anywhere]">{blank(v) ? <span className="text-muted">–</span> : v}</span> }))} />;
-export const Tabs = ({ tabs, value, onChange }: { tabs: { key: string; label: ReactNode; content: ReactNode }[]; value: string; onChange: (k: string) => void }) => <AntTabs activeKey={value} onChange={onChange} destroyOnHidden items={tabs.map((t) => ({ key: t.key, label: t.label, children: t.content }))} />;
+type Tab = { key: string; label: ReactNode; content: ReactNode };
+export function Tabs({ tabs, value, onChange }: { tabs: Tab[]; value: string; onChange: (k: string) => void }) { return usePhone() ? <PhoneTabs tabs={tabs} value={value} onChange={onChange} /> : <AntTabs activeKey={value} onChange={onChange} destroyOnHidden items={tabs.map((t) => ({ key: t.key, label: t.label, children: t.content }))} />; }
+/** On a phone the row simply scrolls, and the open tab is brought into view. */
+function PhoneTabs({ tabs, value, onChange }: { tabs: Tab[]; value: string; onChange: (k: string) => void }) {
+  const row = useRef<HTMLDivElement>(null), id = useId(); useEffect(() => { const on = row.current?.querySelector<HTMLElement>("[aria-selected=true]"), box = row.current; if (on && box) box.scrollTo({ left: on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2 }); }, [value]);
+  const step = (by: number) => { const i = tabs.findIndex((t) => t.key === value), n = tabs[(i + by + tabs.length) % tabs.length]; if (n) { onChange(n.key); requestAnimationFrame(() => row.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus()); } };
+  return <><div ref={row} role="tablist" className="relative -mx-4 mb-4 flex gap-5 overflow-x-auto border-b px-4">{tabs.map((t) => <button key={t.key} type="button" role="tab" id={`${id}-${t.key}`} aria-selected={t.key === value} aria-controls={`${id}-panel`} tabIndex={t.key === value ? 0 : -1} onClick={() => onChange(t.key)} onKeyDown={(e) => { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }} className={cn("min-h-11 shrink-0 border-b-2 whitespace-nowrap", t.key === value ? "border-stamp font-medium" : "border-transparent text-muted")}>{t.label}</button>)}</div><div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${value}`}>{tabs.find((t) => t.key === value)?.content}</div></>;
+}

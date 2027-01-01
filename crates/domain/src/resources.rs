@@ -60,6 +60,7 @@ fn email() -> Field { Field::new("email", "Email", Kind::Email) }
 
 const PROVIDED: &[(&str, &str)] = &[("provided", "Provided by employer"), ("allowance", "Allowance paid"), ("not_provided", "Not provided")];
 const PRIORITY: &[(&str, &str)] = &[("low", "Low"), ("normal", "Normal"), ("high", "High"), ("urgent", "Urgent")];
+const LEVELS: &[(&str, &str)] = &[("none", "No formal education"), ("primary", "Primary"), ("slc", "SEE / SLC"), ("plus2", "+2"), ("bachelor", "Bachelor"), ("master", "Master or higher")];
 const SUBJECTS: &[(&str, &str)] = &[("candidates", "Candidate"), ("employers", "Employer"), ("demands", "Demand"), ("applications", "Application"), ("passports", "Passport")];
 
 fn subject() -> Vec<Field> { vec![pick("subject_type", "About", SUBJECTS).filter().fixed(), Field::new("subject_id", "Record", Kind::Ref).filter().fixed()] }
@@ -77,12 +78,18 @@ pub fn all() -> Vec<Resource> {
             t("address", "Permanent address").secret("candidate.view_contact").section("Contact"), t("district", "District").filter().list().section("Contact"), t("province", "Province").section("Contact"),
             t("emergency_name", "Emergency contact").secret("candidate.view_contact").section("Contact"), phone("emergency_phone", "Emergency phone").secret("candidate.view_contact").section("Contact"),
             t("citizenship_no", "Citizenship number").secret("candidate.view_identity").encrypted().section("Identity"),
-            pick("education", "Education", &[("none", "No formal education"), ("primary", "Primary"), ("slc", "SEE / SLC"), ("plus2", "+2"), ("bachelor", "Bachelor"), ("master", "Master or higher")]).section("Work"),
+            pick("education", "Education", LEVELS).section("Work"),
             int("experience_years", "Experience in years").range(0, 60).section("Work"), tags("skills", "Skills").section("Work"), tags("languages", "Languages").section("Work"), tags("preferred_countries", "Preferred countries").section("Work"),
             pick("source", "Source", &[("walk_in", "Walk-in"), ("website", "Website"), ("referral", "Referral"), ("agent", "Agent"), ("campaign", "Campaign")]).list().filter().default("walk_in").section("Work"), long("notes", "Internal notes").section("Work"),
         ]).number("CAN").states(&[("registered", "Registered", "info"), ("active", "Active", "ok"), ("placed", "Placed", "ok"), ("inactive", "Inactive", "muted"), ("blacklisted", "Blacklisted", "danger")])
             .go(&["registered", "inactive"], "active", "Activate").go(&["active"], "placed", "Mark as placed").go(&["placed"], "active", "Return to active").go(&["registered", "active", "placed"], "inactive", "Deactivate")
             .because(&["registered", "active", "inactive"], "blacklisted", "Blacklist", Some("candidate.blacklist")).because(&["blacklisted"], "active", "Remove from blacklist", Some("candidate.blacklist")),
+        res("candidate_education", "School", "Education", "candidate", "Recruitment", "institution", vec![
+            link("candidate_id", "Candidate", "candidates").req().list().filter().fixed(), pick("level", "Level", LEVELS).req().list(), t("institution", "School or college").req().list().search(), t("field_of_study", "Subject").list(), int("completed_year", "Year completed").range(1940, 2100).list().help("In the Gregorian calendar (AD)"), t("result", "Result").list(),
+        ]).hidden(),
+        res("candidate_experience", "Job", "Work history", "candidate", "Recruitment", "position", vec![
+            link("candidate_id", "Candidate", "candidates").req().list().filter().fixed(), t("position", "Position").req().list().search(), t("employer", "Employer").req().list(), country("country", "Country").list(), date("started_on", "From").req().list(), date("ended_on", "Until").list().help("Leave empty when it still goes on"), long("duties", "Duties"),
+        ]).hidden(),
         // Employers and demand
         res("employers", "Employer", "Employers", "employer", "Employers", "name", vec![
             t("name", "Company name").req().list().search(), country("country", "Country").req().list().filter(), t("registration_no", "Registration number").search(), t("industry", "Industry").list().filter(), t("address", "Address"), phone("phone", "Phone"), email(), Field::new("website", "Website", Kind::Url),

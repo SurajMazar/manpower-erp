@@ -1,4 +1,5 @@
 "use client";
+import IconContext from "@ant-design/icons/es/components/Context";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { App, ConfigProvider } from "antd";
 import enUS from "antd/locale/en_US";
@@ -11,6 +12,8 @@ import { complete, type Tokens } from "./theme";
 import { Messenger } from "../components/messages";
 
 type Value = { look: Look; setLook: (l: Partial<Omit<Look, "was">>) => void; tokens: Tokens; dark: boolean };
+/** The icons bring their own style sheet. In this layer it cannot outrank a colour that a page gives an icon. */
+const ICONS = { layer: "antd" };
 const Ctx = createContext<Value | null>(null);
 export function useLook() { const c = useContext(Ctx); if (!c) throw new Error("used outside the design system"); return c; }
 
@@ -21,5 +24,5 @@ export function DesignSystem({ children, theme, initial, lang }: { children: Rea
   useEffect(() => { const mq = matchMedia("(prefers-color-scheme: dark)"), sync = () => set((o) => { const was = mq.matches ? "dark" : "light"; return o.was === was ? o : { ...o, was }; }); sync(); mq.addEventListener("change", sync); return () => mq.removeEventListener("change", sync); }, []);
   useEffect(() => { const d = document.documentElement.dataset; d.mode = dark ? "dark" : "light"; d.contrast = look.contrast; d.density = density; writeLook(look); }, [dark, density, look]);
   const config = useMemo(() => antdTheme(tokens, { dark, high, density }), [tokens, dark, high, density]), value = useMemo(() => ({ look, setLook, tokens, dark }), [look, setLook, tokens, dark]);
-  return <AntdRegistry layer><ConfigProvider theme={config} locale={lang === "ne" ? neNP : enUS} button={{ autoInsertSpace: false }} form={{ colon: false }} wave={{ disabled: true }}><App message={{ maxCount: 4 }} component={false}><Ctx.Provider value={value}>{children}<Messenger /></Ctx.Provider></App></ConfigProvider></AntdRegistry>;
+  return <AntdRegistry layer><IconContext.Provider value={ICONS}><ConfigProvider theme={config} locale={lang === "ne" ? neNP : enUS} button={{ autoInsertSpace: false }} form={{ colon: false }} wave={{ disabled: true }}><App message={{ maxCount: 4 }} component={false}><Ctx.Provider value={value}>{children}<Messenger /></Ctx.Provider></App></ConfigProvider></IconContext.Provider></AntdRegistry>;
 }

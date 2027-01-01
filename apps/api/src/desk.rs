@@ -1,6 +1,6 @@
 //! The home desk. Every widget is its own request and checks its own permission, so a layout can never
 //! show more than the person may see. Layouts are data: a list of known widgets and sizes.
-use crate::{ctx::*, error::{Result, bad}, mail, row, rows};
+use crate::{crypto, ctx::*, error::{Result, bad}, mail, row, rows};
 use axum::{Json, Router, extract::{Path, Query, State}, http::StatusCode, routing::{get, put}};
 use erp_domain::workflow::{Graph, StageKind};
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 pub fn routes() -> Router<App> {
-    Router::new().route("/desk", get(desk)).route("/desk/layout", put(save_layout)).route("/desk/widget/{name}", get(widget)).route("/candidates/journeys", get(journeys)).route("/tables", get(tables)).route("/tables/{name}", put(save_table))
+    Router::new().route("/desk", get(desk)).route("/desk/layout", put(save_layout)).route("/desk/widget/{name}", get(widget)).route("/candidates/journeys", get(journeys)).route("/tables", get(tables)).route("/tables/{name}", put(save_table)).route("/drafts/{kind}", get(draft).put(save_draft).delete(drop_draft))
 }
 
 /// Where a stage belongs on the way from registration to departure. Stages an office invents keep the leg of the one before.
@@ -111,6 +111,32 @@ async fn save_table(State(app): State<App>, a: Auth, Path(name): Path<String>, J
     Ok(StatusCode::NO_CONTENT)
 }
 
+// ---- drafts: forms that were not finished, encrypted and only for the person who wrote them ----
+const DRAFTS: &[(&str, &str)] = &[("candidate", "candidate.create"), ("voucher", "accounting.voucher.create"), ("demand", "demand.create")];
+fn draft_kind(a: &Auth, kind: &str) -> Result<()> { let Some(d) = DRAFTS.iter().find(|d| d.0 == kind) else { return Err(crate::error::Error::NotFound) }; a.require(d.1) }
+async fn draft(State(app): State<App>, a: Auth, Path(kind): Path<String>) -> Result<Json<Value>> {
+    draft_kind(&a, &kind)?;
+    let mut tx = app.tx(a.org).await?;
+    let d: Option<(String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as("select body_enc, updated_at from drafts where user_id = $1 and kind = $2").bind(a.user).bind(&kind).fetch_optional(&mut *tx).await?;
+    Ok(Json(match d { Some((b, at)) => json!({"body": serde_json::from_str::<Value>(&crypto::open(&app.cfg, &format!("draft:{}:{kind}", a.user), &b)?)?, "updatedAt": at}), None => json!({"body": null}) }))
+}
+async fn save_draft(State(app): State<App>, a: Auth, Path(kind): Path<String>, Json(b): Json<Value>) -> Result<StatusCode> {
+    draft_kind(&a, &kind)?;
+    let text = serde_json::to_string(&b)?;
+    if !b.is_object() || text.len() > 60_000 { return bad("This draft cannot be saved"); }
+    let mut tx = app.tx(a.org).await?;
+    sqlx::query("insert into drafts (org_id, user_id, kind, body_enc) values ($1,$2,$3,$4) on conflict (user_id, kind) do update set body_enc = excluded.body_enc, updated_at = now()").bind(a.org).bind(a.user).bind(&kind).bind(crypto::seal(&app.cfg, &format!("draft:{}:{kind}", a.user), &text)?).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn drop_draft(State(app): State<App>, a: Auth, Path(kind): Path<String>) -> Result<StatusCode> {
+    draft_kind(&a, &kind)?;
+    let mut tx = app.tx(a.org).await?;
+    sqlx::query("delete from drafts where user_id = $1 and kind = $2").bind(a.user).bind(&kind).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 // ---- journeys: the latest placement of some candidates ----
 #[derive(Deserialize)]
 struct Ids { ids: String }
@@ -187,7 +213,7 @@ async fn queue(tx: &mut Tx, a: &Auth) -> Result<Value> {
         if a.can("application.approve_move") { add("moves", "Steps waiting for approval", "/app/pipeline", "warn", rows!(tx, format!("select count(*) over () as total, c.full_name as label, 'Asked by ' || coalesce(u.name, 'someone') as sub, q.created_at as since, '/app/pipeline/' || t.id as href from move_requests q join applications t on t.id = q.application_id join candidates c on c.id = t.candidate_id left join users u on u.id = q.requested_by where q.status = 'pending' and {s} order by q.created_at limit 3"))?); }
     }
     if a.can("demand.view") { add("approvals", "Approvals ending within 30 days", "/app/lt-register", "warn", rows!(tx, format!("select count(*) over () as total, coalesce(g.lt_number, t.number) as label, t.job_title as sub, g.valid_until as due, '/app/r/demands/' || t.id as href from demand_approvals g join demands t on t.id = g.demand_id where {} and g.status = 'approved' and g.valid_until between current_date and current_date + 30 order by g.valid_until limit 3", a.scope_sql("demand.view", "t")))?); }
-    if a.can("accounting.approve") { add("vouchers", "Vouchers to approve", "/app/accounting/vouchers?status=submitted", "warn", rows!(tx, format!("select count(*) over () as total, coalesce(v.number, 'Draft') as label, v.narration as sub, v.created_at as since, '/app/accounting/vouchers/' || v.id as href from vouchers v where v.status = 'submitted' and {} order by v.created_at limit 3", a.scope_sql("accounting.view", "v")))?); }
+    if a.can("accounting.voucher.approve") { add("vouchers", "Vouchers to approve", "/app/accounting/vouchers?status=submitted", "warn", rows!(tx, format!("select count(*) over () as total, coalesce(v.number, 'Draft') as label, v.narration as sub, v.created_at as since, '/app/accounting/vouchers/' || v.id as href from vouchers v where v.status = 'submitted' and {} order by v.created_at limit 3", a.scope_sql("accounting.view", "v")))?); }
     if a.can("expense_claim.approve") { add("claims", "Expense claims to approve", "/app/r/expense_claims?status=submitted", "warn", rows!(tx, format!("select count(*) over () as total, t.title as label, t.number as sub, t.created_at as since, '/app/r/expense_claims/' || t.id as href from expense_claims t where t.status = 'submitted' and {} order by t.created_at limit 3", a.scope_sql("expense_claim.view", "t")))?); }
     if a.can("task.view") { add("tasks", "My tasks due", "/app/r/tasks?assigned_to=me", "info", rows!(tx, "select count(*) over () as total, t.title as label, t.number as sub, t.due_on as due, '/app/r/tasks/' || t.id as href from tasks t where t.assigned_to = $1 and t.status in ('open','in_progress') and t.archived_at is null and t.due_on <= current_date order by t.due_on limit 3", a.user)?); }
     Ok(json!({"groups": groups}))
@@ -219,7 +245,7 @@ async fn today(tx: &mut Tx, a: &Auth) -> Result<Value> {
 async fn custody(tx: &mut Tx, a: &Auth) -> Result<Value> {
     let s = a.scope_sql("passport.view", "t"); let s = format!("({s} or {})", s.replace("t.branch_id", "t.custody_branch_id"));
     let states = row!(tx, format!("select count(*) filter (where custody_state = 'in_office') as in_office, count(*) filter (where custody_state = 'checked_out') as checked_out, count(*) filter (where custody_state = 'dispatched') as dispatched, count(*) filter (where custody_state = 'lost') as lost, count(*) filter (where custody_state = 'in_office' and location_id is null) as unplaced, count(*) filter (where status = 'unverified') as unverified, count(*) filter (where expires_on < current_date + interval '6 months') as expiring, count(*) filter (where custody_at >= date_trunc('day', now() at time zone 'Asia/Kathmandu') at time zone 'Asia/Kathmandu') as moved_today from passports t where {s} and archived_at is null"))?;
-    let places = rows!(tx, format!("select l.id, l.path, l.capacity, count(*) as n from passports t join storage_locations l on l.id = t.location_id where {s} and t.custody_state = 'in_office' and t.archived_at is null group by 1, 2, 3 order by 4 desc limit 8"))?;
+    let places = rows!(tx, format!("select l.id, l.path, l.capacity, count(*) as n from passports t join storage_locations l on l.id = t.location_id where {s} and t.custody_state = 'in_office' and t.archived_at is null group by 1, 2, 3 order by 2 limit 60"))?;
     Ok(json!({"states": states, "places": places}))
 }
 async fn cash(tx: &mut Tx, a: &Auth) -> Result<Value> {
@@ -240,6 +266,12 @@ mod tests {
     fn every_stage_has_a_leg_and_invented_ones_keep_the_last() {
         let l = legs(&graph(&[("registration", "start"), ("interview", "normal"), ("family_talk", "normal"), ("medical", "normal"), ("visa", "normal"), ("travel_ready", "normal"), ("gone", "deployed")]));
         assert_eq!((l["registration"], l["family_talk"], l["medical"], l["visa"], l["gone"]), ("register", "select", "medical", "visa", "travel"));
+    }
+    #[test]
+    fn every_permission_named_here_exists() {
+        let all = erp_domain::permissions::catalogue();
+        let named = WIDGETS.iter().flat_map(|w| w.2.iter().copied()).chain(DRAFTS.iter().map(|d| d.1)).chain(["accounting.voucher.approve", "expense_claim.approve", "application.approve_move", "passport.verify", "passport.inventory", "settings.manage", "audit.view"]);
+        for p in named { assert!(all.contains_key(p), "{p} is not a permission"); }
     }
     #[test]
     fn layouts_accept_only_known_widgets_once() {

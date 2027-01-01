@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 25 * 1024 * 1024;
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/documents", get(list).post(upload).layer(DefaultBodyLimit::max(MAX_BYTES + 64 * 1024))).route("/documents/{id}", get(one)).route("/documents/{id}/versions", post(new_version).layer(DefaultBodyLimit::max(MAX_BYTES + 64 * 1024)))
-        .route("/documents/{id}/access", post(access)).route("/documents/{id}/review", post(review)).route("/documents/{id}/archive", post(archive)).route("/documents/{id}/release", post(release)).route("/documents/packet", post(packet)).route("/files/{token}", get(file))
+        .route("/documents/{id}/access", post(access)).route("/documents/{id}/comments", get(comments).post(comment)).route("/documents/{id}/review", post(review)).route("/documents/{id}/archive", post(archive)).route("/documents/{id}/release", post(release)).route("/documents/packet", post(packet)).route("/files/{token}", get(file))
         .route("/settings/images", get(image_settings).put(save_images)).route("/settings/images/preview", post(image_preview).layer(DefaultBodyLimit::max(MAX_BYTES + 64 * 1024)))
 }
 
@@ -215,6 +215,27 @@ pub fn serve(bytes: Vec<u8>, mime: &str, name: &str, download: bool) -> Response
     let disposition = format!("{}; filename=\"{ascii}\"; filename*=UTF-8''{encoded}", if inline { "inline" } else { "attachment" });
     let h = |s: &str| HeaderValue::from_str(s).unwrap_or(HeaderValue::from_static("application/octet-stream"));
     ([(header::CONTENT_TYPE, h(mime)), (header::CONTENT_DISPOSITION, h(&disposition)), (header::CACHE_CONTROL, HeaderValue::from_static("private, no-store")), (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")), (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'"))], bytes).into_response()
+}
+
+async fn comments(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<Json<Value>> {
+    let mut tx = app.tx(a.org).await?;
+    a.require("document.view")?;
+    fetch(&app, &mut tx, &a, id).await?;
+    Ok(Json(json!({"items": rows!(&mut tx, "select c.id, c.body, c.created_at, u.name as author from document_comments c join users u on u.id = c.author_id where c.document_id = $1 order by c.created_at limit 200", id)?})))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Comment { body: String }
+async fn comment(State(app): State<App>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Comment>) -> Result<StatusCode> {
+    a.require("document.view")?;
+    let body = b.body.trim();
+    if body.is_empty() || body.chars().count() > 2000 { return field("body", "Write up to 2,000 characters"); }
+    let mut tx = app.tx(a.org).await?;
+    fetch(&app, &mut tx, &a, id).await?;
+    sqlx::query("insert into document_comments (org_id, document_id, author_id, body) values ($1,$2,$3,$4)").bind(a.org).bind(id).bind(a.user).bind(body).execute(&mut *tx).await?;
+    audit(&mut tx, &a, "document.comment", "documents", Some(id), json!({})).await?;
+    tx.commit().await?;
+    Ok(StatusCode::CREATED)
 }
 
 #[derive(Deserialize)]

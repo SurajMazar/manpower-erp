@@ -1,0 +1,23 @@
+"use client";
+import { useState } from "react";
+import { RecordPicker } from "@/components/fields";
+import { Button, Dialog, Field, Form, Menu, Note, Textarea } from "@/design-system";
+import { ApiError, api, str, type Rec } from "@/lib/api";
+import { useAct, useMe, type ResourceDef } from "@/lib/session";
+
+type Job = { title: string; text: string; action: string; danger?: boolean; reason?: boolean; person?: boolean; rows: Rec[]; run: (r: Rec, x: { reason: string; person: string | null }) => Promise<unknown> };
+/** Does one thing to every chosen record. Each one is its own checked and audited request, so a refusal stops only that record. */
+export function BulkBar({ def, rows, clear }: { def: ResourceDef; rows: Rec[]; clear: () => void }) {
+  const { can } = useMe(), [job, setJob] = useState<Job | null>(null), n = rows.length, many = `${n} ${(n === 1 ? def.label : def.plural).toLowerCase()}`;
+  const ways = new Map<string, { to: string; label: string; reason: boolean; rows: Rec[] }>();
+  for (const r of rows) for (const t of def.transitions) if (t.from === r.status && (!t.permission || can(t.permission))) { const w = ways.get(t.to) ?? { to: t.to, label: t.label, reason: t.reason, rows: [] }; w.rows.push(r); w.reason ||= t.reason; ways.set(t.to, w); }
+  return <div role="region" aria-label="Chosen records" className="sticky top-[52px] z-20 mb-1 flex flex-wrap items-center gap-2 rounded-md bg-ink px-3 py-2 text-surface"><p className="me-2 font-medium" aria-live="polite">{many} chosen</p>
+    <Button small onClick={() => setJob({ title: `Assign ${many}`, text: "They appear in this person's work.", action: "Assign", person: true, rows, run: (r, x) => api("POST", `/${def.name}/${str(r.id)}/assign`, { userId: x.person }) })}>Assign</Button>
+    {ways.size > 0 && <Menu label="Change status" trigger={<Button small>Change status</Button>} items={[...ways.values()].map((w) => ({ label: w.rows.length === n ? w.label : `${w.label} (${w.rows.length} of ${n})`, onSelect: () => setJob({ title: w.label, text: `${w.rows.length} of ${n} chosen records can take this step. The others stay as they are.`, action: w.label, reason: w.reason, rows: w.rows, run: (r, x) => api("POST", `/${def.name}/${str(r.id)}/transition`, { to: w.to, ...(x.reason ? { reason: x.reason } : {}) }) }) }))} />}
+    <Button small onClick={() => setJob({ title: `Archive ${many}?`, text: "They leave the lists but stay in the history. Records still in use cannot be archived.", action: "Archive", danger: true, rows, run: (r) => api("POST", `/${def.name}/${str(r.id)}/archive`) })}>Archive</Button><Button small look="quiet" className="ms-auto !text-surface" onClick={clear}>Clear</Button>{job && <Run job={job} close={(done) => { setJob(null); if (done) clear(); }} />}</div>;
+}
+function Run({ job, close }: { job: Job; close: (done: boolean) => void }) {
+  const [reason, setReason] = useState(""), [person, setPerson] = useState<string | null>(null), [at, setAt] = useState<number | null>(null), [bad, setBad] = useState<string[] | null>(null), { refresh } = useAct();
+  const go = async () => { const wrong: string[] = []; for (const [i, r] of job.rows.entries()) { setAt(i + 1); try { await job.run(r, { reason: reason.trim(), person }); } catch (e) { wrong.push(`${str(r.number) || str(r.full_name) || str(r.title) || str(r.name) || `Record ${i + 1}`}: ${e instanceof ApiError ? (Object.values(e.fields)[0] ?? e.message) : "did not work"}`); } } setAt(null); await refresh(); if (wrong.length) setBad(wrong); else close(true); };
+  return <Dialog open onClose={() => { if (at === null) close(!!bad); }} title={job.title} description={bad ? undefined : job.text}>{bad ? <div className="grid gap-4"><Note tone="warn"><p>{job.rows.length - bad.length} done, {bad.length} refused.</p><ul className="mt-1 max-h-60 overflow-y-auto">{bad.map((b) => <li key={b}>{b}</li>)}</ul></Note><div className="flex justify-end"><Button onClick={() => close(true)}>Close</Button></div></div> : <Form onSubmit={() => void go()}>{job.person && <Field label="Person"><RecordPicker from="users" value={person} onChange={setPerson} placeholder="Nobody" /></Field>}{job.reason && <Field label="Reason" required><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field>}<div className="flex items-center justify-end gap-2">{at !== null && <p role="status" className="num me-auto text-muted">{at} of {job.rows.length}</p>}<Button disabled={at !== null} onClick={() => close(false)}>Cancel</Button><Button type="submit" look={job.danger ? "danger" : "primary"} busy={at !== null} disabled={!!job.reason && !reason.trim()}>{job.action}</Button></div></Form>}</Dialog>;
+}

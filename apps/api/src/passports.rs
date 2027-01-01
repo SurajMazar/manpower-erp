@@ -51,7 +51,7 @@ struct New {
 }
 fn check_details(number: &str, name: &str, country: &str, issued: NaiveDate, expires: NaiveDate) -> Result<String> {
     let n = crypto::normal_passport(number);
-    if !(6..=12).contains(&n.len()) || number.chars().any(|c| !c.is_ascii_alphanumeric() && !" -".contains(c)) { return field("number", "Enter 6 to 12 letters and digits and (not $9 or (t.custody_state = 'in_office' and t.location_id is null))"); }
+    if !(6..=12).contains(&n.len()) || number.chars().any(|c| !c.is_ascii_alphanumeric() && !" -".contains(c)) { return field("number", "Enter 6 to 12 letters and digits"); }
     if name.trim().is_empty() || name.chars().count() > 200 { return field("holderName", "Enter the name printed in the passport"); }
     if country.len() != 2 || !country.chars().all(|c| c.is_ascii_uppercase()) { return field("issuingCountry", "Choose the issuing country"); }
     if issued > Utc::now().date_naive() { return field("issuedOn", "The issue date is in the future"); }

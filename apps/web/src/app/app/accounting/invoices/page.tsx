@@ -1,17 +1,3 @@
 "use client";
-import { Plus } from "@/design-system/icons";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { query, str, type Page, type Rec } from "@/lib/api";
-import { date, money, words } from "@/lib/format";
-import { StatusBadge } from "@/components/fields";
-import { InvoiceForm } from "@/components/money";
-import { Badge, Button, Check, Empty, Input, Loaded, PageHeader, Pager, Panel, Select, Sheet, Table } from "@/design-system";
-import { useApi, useMe } from "@/lib/session";
-export default function InvoicesPage() {
-  const sp = useSearchParams(), p = Object.fromEntries(sp.entries()), router = useRouter(), { can, view } = useMe(), [text, setText] = useState(p.q ?? ""), [add, setAdd] = useState(false), go = (n: Rec) => router.replace(`/app/accounting/invoices${query({ ...p, page: "", ...n })}`, { scroll: false });
-  useEffect(() => { const t = setTimeout(() => { if (text !== (sp.get("q") ?? "")) go({ q: text }); }, 300); return () => clearTimeout(t); });
-  const q = useApi<Page>(`/accounting/invoices${query(p)}`, { keep: true });
-  return <><PageHeader title="Invoices" sub="Sales invoices, purchase bills and the notes that correct them." actions={can("accounting.invoice.create") ? <Button look="primary" onClick={() => setAdd(true)}><Plus />New invoice</Button> : undefined} /><Panel flush><div className="flex flex-wrap items-center gap-2 border-b p-3"><Input type="search" aria-label="Search invoices" placeholder="Number, party or reference" className="w-full sm:w-64" value={text} onChange={(e) => setText(e.target.value)} /><Select aria-label="Kind" className="w-auto max-sm:flex-1" empty="Any kind" value={p.kind ?? ""} onChange={(picked) => go({ kind: picked })} options={["sales", "purchase", "credit_note", "debit_note"].map((v) => ({ value: v, label: words(v) }))} /><Select aria-label="Status" className="w-auto max-sm:flex-1" empty="Any status" value={p.status ?? ""} onChange={(picked) => go({ status: picked })} options={["draft", "posted", "cancelled"].map((v) => ({ value: v, label: words(v) }))} /><Check label="Only open" checked={p.open === "true"} onChange={(e) => go({ open: e.target.checked ? "true" : "" })} /></div>
-    <Loaded q={q}>{(d) => d.items.length ? <><Table caption="Invoices" rows={d.items} rowKey={(r) => str(r.id)} href={(r) => `/app/accounting/invoices/${str(r.id)}`} columns={[{ key: "n", label: "Number", cell: (r) => <span className="num whitespace-nowrap">{str(r.number)}</span> }, { key: "p", label: "Party", cell: (r) => str(r.party) }, { key: "k", label: "Kind", cell: (r) => words(r.kind) }, { key: "s", label: "Status", cell: (r) => r.overdue ? <Badge tone="danger">Overdue</Badge> : r.status === "posted" && str(r.outstanding) === "0" ? <Badge tone="ok">Settled</Badge> : <StatusBadge value={r.status} /> }, { key: "d", label: "Date", hideBelow: "lg", cell: (r) => date(r.date, view) }, { key: "u", label: "Due", cell: (r) => date(r.due_on, view) }, { key: "t", label: "Total", align: "end", cell: (r) => money(r.total, str(r.currency)) }, { key: "o", label: "Open", align: "end", cell: (r) => money(r.outstanding) }]} /><Pager page={Number(p.page ?? 1)} size={d.pageSize} total={d.total} onPage={(n) => go({ page: n })} /></> : <Empty title="No invoices found">{Object.keys(p).length ? "Nothing matches these filters." : "Create the first invoice or bill."}</Empty>}</Loaded></Panel><Sheet wide open={add} onClose={() => setAdd(false)} title="New invoice">{add && <InvoiceForm kind="sales" cancel={() => setAdd(false)} done={(id) => router.push(`/app/accounting/invoices/${id}`)} />}</Sheet></>;
-}
+import { InvoicesPage } from "@/features/accounting/invoices";
+export default function Page() { return <InvoicesPage />; }
