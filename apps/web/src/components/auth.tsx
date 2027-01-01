@@ -37,7 +37,9 @@ function WallCalendar() {
   return <div className="min-h-64">{day && <><p lang="ne" className="text-3xl font-semibold">{DAYS_NE[new Date(`${day}T00:00:00Z`).getUTCDay()]}</p><p lang="ne" className="flap text-[11rem] leading-[1.05] font-semibold tracking-tight">{d}</p><p lang="ne" className="text-3xl font-semibold">{month} {year}</p><p className="mt-2 text-side-muted">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</p></>}</div>;
 }
 /** Secrets arrive after the # so they never reach a server log or a referrer header. */
-export function useHash(): URLSearchParams | null { const [h, setH] = useState<URLSearchParams | null>(null); useEffect(() => { const raw = location.hash.slice(1); setH(new URLSearchParams(raw.includes("=") ? raw : `token=${raw}`)); if (raw) history.replaceState(null, "", location.pathname + location.search); }, []); return h; }
+/** The secret part of a link from an email. It leaves the address bar at once, and is kept here in case the page draws again. */
+let secret = "";
+export function useHash(): URLSearchParams | null { const [h, setH] = useState<URLSearchParams | null>(null); useEffect(() => { const raw = location.hash.slice(1); if (raw) { secret = raw; history.replaceState(null, "", location.pathname + location.search); } setH(new URLSearchParams(secret.includes("=") ? secret : `token=${secret}`)); }, []); return h; }
 const safeNext = (n: string | null, base: string) => (n && /^\/(app|portal)(\/|\?|$)/.test(n) ? n : base);
 
 type Step = { next: string; challenge?: string; secret?: string; url?: string; methods?: string[]; recoveryCodes?: string[]; csrf?: string };

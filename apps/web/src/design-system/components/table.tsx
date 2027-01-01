@@ -35,7 +35,7 @@ export function Table<R>({ columns, rows, rowKey, caption, href, sort, onSort, s
   const cols: TableColumnType<Line<R>>[] = shown.map((c, i) => ({
     key: c.key, dataIndex: c.key, title: c.label, ...(c.align ? { align: "right" as const } : {}), ...(c.width ? { width: c.width } : {}), ...(c.sort && onSort ? { sorter: true, sortOrder: on === c.key ? (down ? "descend" as const : "ascend" as const) : null, showSorterTooltip: false } : {}),
     onHeaderCell: () => ({ onWidth: onResize ? (w: number) => onResize(c.key, w) : undefined, columnName: c.label }) as HeadProps,
-    onCell: (l) => (l.row ? { className: cn("[overflow-wrap:anywhere]", c.align && "num whitespace-nowrap") } : { colSpan: i ? 0 : span, className: "!bg-bg !py-1.5 text-sm font-semibold" }),
+    onCell: (l) => (l.row ? { className: cn("[overflow-wrap:break-word]", i === 0 && "min-w-36", c.align && "num whitespace-nowrap") } : { colSpan: i ? 0 : span, className: "!bg-bg !py-1.5 text-sm font-semibold" }),
     render: (_: unknown, l: Line<R>) => { if (!l.row) return i ? null : l.label; const to = i === 0 ? href?.(l.row) : undefined; return to ? <Link href={to} className="font-medium text-ink hover:text-primary-text hover:underline">{c.cell(l.row)}</Link> : c.cell(l.row); },
   }));
   if (actions) cols.push({ key: "actions", title: <span className="sr-only">Actions</span>, width: 56, align: "right", onCell: (l) => (l.row ? {} : { colSpan: 0 }), render: (_: unknown, l: Line<R>) => l.row && actions(l.row) });

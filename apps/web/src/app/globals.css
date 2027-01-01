@@ -54,6 +54,7 @@
 .anim-arrive { animation: arrive 260ms ease-out; } .anim-draw { transform-origin: left; animation: draw 420ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 /* Fingers need more room than a mouse, and phones zoom in on inputs below 16px. */
 @media (max-width: 767px) { .erp { --ant-control-height: 44px; --ant-control-height-sm: 40px; } input, textarea, select { font-size: 16px; } }
+/* Ant Design is told separately not to wait for animations, in design-system/theme. */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print { .no-print { display: none !important; } body { background: #fff; } @page { margin: 14mm; } }
 /* Headings of long lists stay in sight below the header. */

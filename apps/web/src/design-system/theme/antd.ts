@@ -2,12 +2,13 @@ import { theme as antd, type ThemeConfig } from "antd";
 import { DENSITY, FONT_SIZE, LAYER, MOTION, palette, type Density } from "../tokens";
 import { MONO, brand, fontStack, type Tokens } from "./theme";
 
-export type Appearance = { dark: boolean; high: boolean; density: Density };
+export type Appearance = { dark: boolean; high: boolean; density: Density; still: boolean };
 /** The one place where Ant Design gets its look. Components never set colours or sizes of their own. */
 export function antdTheme(t: Tokens, a: Appearance): ThemeConfig {
   const p = palette(a.dark, a.high), b = brand(t, a.dark, a.high), d = DENSITY[a.density], r = t.radius;
   return {
-    algorithm: a.dark ? antd.darkAlgorithm : antd.defaultAlgorithm,
+    // The dark algorithm would dull the main colour once more. It is already chosen for a dark surface, with its contrast checked.
+    algorithm: a.dark ? [antd.darkAlgorithm, (seed, map) => ({ ...(map ?? antd.darkAlgorithm(seed)), colorPrimary: seed.colorPrimary })] : antd.defaultAlgorithm,
     // One fixed class carries the variables, so that the phone sizes in globals.css can adjust them.
     cssVar: { prefix: "ant", key: "erp" }, hashed: false,
     token: {
@@ -18,7 +19,7 @@ export function antdTheme(t: Tokens, a: Appearance): ThemeConfig {
       colorSuccessBg: p.okSoft, colorWarningBg: p.warnSoft, colorErrorBg: p.dangerSoft, colorInfoBg: p.infoSoft, colorSuccessText: p.ok, colorWarningText: p.warn, colorErrorText: p.danger, colorInfoText: p.info,
       fontFamily: fontStack(t.font), fontFamilyCode: MONO, fontSize: t.fontSize, fontSizeHeading1: FONT_SIZE["2xl"], fontSizeHeading2: FONT_SIZE.xl, fontSizeHeading3: FONT_SIZE.lg, fontWeightStrong: 600,
       borderRadius: r, borderRadiusSM: Math.round(r * 0.75), borderRadiusXS: Math.round(r * 0.5), borderRadiusLG: Math.round(r * 1.5), controlHeight: d.control, controlHeightSM: Math.max(26, d.control - 8),
-      boxShadow: p.shadow, boxShadowSecondary: p.shadow, motionDurationFast: MOTION.fast, motionDurationMid: MOTION.mid, motionDurationSlow: MOTION.slow, motionEaseOut: MOTION.ease, zIndexPopupBase: LAYER.drawer, wireframe: false,
+      boxShadow: p.shadow, boxShadowSecondary: p.shadow, motionDurationFast: MOTION.fast, motionDurationMid: MOTION.mid, motionDurationSlow: MOTION.slow, motionEaseOut: MOTION.ease, zIndexPopupBase: LAYER.drawer, wireframe: false, motion: !a.still,
     },
     components: {
       Button: { primaryShadow: "none", defaultShadow: "none", dangerShadow: "none", fontWeight: 500, paddingInline: 13, dangerColor: a.dark ? "#1a0f0c" : "#ffffff" },

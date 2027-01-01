@@ -1,18 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { PDF, api, day, pick, state, unique } from "./help";
+import { PDF, api, choose, dated, day, listed, pick, state, unique } from "./help";
 
 test.describe("recruitment", () => {
   test.use({ storageState: state("manager") });
 
   test("register a candidate, with validation", async ({ page }) => {
     const name = unique("Sita");
+    await api(page.request, "DELETE", "/drafts/candidate");
     await page.goto("/app/r/candidates");
-    await page.getByRole("button", { name: "New candidate" }).click();
-    const form = page.getByRole("dialog");
-    await form.getByRole("button", { name: /^(Save|Create|Add)/ }).click();
-    await expect(form.getByText(/required|fill in|enter/i).first()).toBeVisible();
-    await form.getByLabel("Full name").fill(name); await form.getByLabel("Date of birth").fill("1996-04-12"); await form.getByLabel("Gender").selectOption("female"); await form.getByLabel("Phone", { exact: false }).first().fill(`98${String(Date.now()).slice(-8)}`);
-    await form.getByRole("button", { name: /^(Save|Create|Add)/ }).click();
+    await page.getByRole("button", { name: "New candidate" }).click(); await page.waitForURL("**/app/candidates/new");
+    const form = page.getByRole("main"), on = () => form.getByRole("button", { name: "Continue" }).click();
+    await on(); await expect(form.getByText("This is required").first()).toBeVisible();
+    await form.getByLabel("Full name").fill(name); await dated(form, "Date of birth", "1996-04-12"); await choose(form, /Gender/, "Female"); await on();
+    await form.getByLabel("Phone", { exact: true }).fill(`98${String(Date.now()).slice(-8)}`);
+    for (let i = 0; i < 7; i++) await on();
+    await form.getByRole("button", { name: "Register", exact: false }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await page.getByRole("button", { name: "Activate", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Activate" }).click();
     await expect(page.getByText("Active", { exact: true }).first()).toBeVisible();
@@ -24,7 +26,7 @@ test.describe("recruitment", () => {
     await page.getByRole("button", { name: "New demand" }).click();
     const form = page.getByRole("dialog");
     await pick(page, /Employer/, employer?.name ?? "");
-    await form.getByLabel("Country").selectOption("QA"); await form.getByLabel("Job title").fill(title); await form.getByLabel("Job category").fill("Construction"); await form.getByLabel("Workers required").fill("5"); await form.getByLabel("Monthly salary").fill("1500"); await form.getByLabel("Currency").selectOption("QAR"); await form.getByLabel("Contract length in months").fill("24");
+    await choose(form, /Country/, "Qatar"); await form.getByLabel("Job title").fill(title); await form.getByLabel("Job category").fill("Construction"); await form.getByLabel("Workers required").fill("5"); await form.getByLabel("Monthly salary").fill("1500"); await choose(form, /Currency/, /QAR/); await form.getByLabel("Contract length in months").fill("24");
     await form.getByRole("button", { name: /^(Save|Create|Add)/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await page.getByRole("button", { name: "Send for internal review" }).click(); await page.getByRole("dialog").getByRole("button", { name: "Send for internal review" }).click();
@@ -47,9 +49,9 @@ test.describe("recruitment", () => {
     await p2.getByRole("button", { name: "Record a submission" }).click();
     await p2.getByRole("dialog").getByLabel("Issuing authority").fill("Department (example)");
     await p2.getByRole("button", { name: "Record the submission" }).click(); await expect(p2.getByRole("dialog").getByText("This is required")).toBeVisible();
-    await p2.getByLabel("Submitted on").fill(day(0)); await p2.getByRole("button", { name: "Record the submission" }).click();
+    await dated(p2, "Submitted on", day(0)); await p2.getByRole("button", { name: "Record the submission" }).click();
     await p2.getByRole("button", { name: "Record the decision" }).click();
-    const d = p2.getByRole("dialog"); await d.getByLabel("LT or approval number").fill(`LT-${Date.now()}`); await d.getByLabel("Approved on").fill(day(0)); await d.getByLabel("Valid until").fill(day(120)); await d.getByLabel("Approved workers").fill("4");
+    const d = p2.getByRole("dialog"); await d.getByLabel("LT or approval number").fill(`LT-${Date.now()}`); await dated(d, "Approved on", day(0)); await dated(d, "Valid until", day(120)); await d.getByLabel("Approved workers").fill("4");
     await d.getByRole("button", { name: "Upload the letter" }).click(); await d.locator("input[type=file]").setInputFiles({ name: "approval.pdf", mimeType: "application/pdf", buffer: PDF }); await d.getByRole("button", { name: "Upload", exact: true }).click(); await expect(d.getByRole("checkbox").first()).toBeChecked();
     await d.getByRole("button", { name: "Record the decision" }).click();
     await expect(p2.getByRole("dialog")).toHaveCount(0);
@@ -61,20 +63,20 @@ test.describe("recruitment", () => {
     const v = (await api<{ items: { title: string }[] }>(request, "GET", "/vacancies?status=published&pageSize=1")).items[0];
     await page.goto("/app/pipeline");
     await page.getByRole("button", { name: "New application" }).click();
-    await pick(page, /^Candidate/, name); await page.getByRole("dialog").getByRole("combobox", { name: /Vacancy/ }).click(); await page.keyboard.type(v?.title ?? ""); await page.getByRole("option").first().click();
+    await pick(page, /Candidate/, name); await page.getByRole("dialog").getByRole("combobox", { name: /Vacancy/ }).click(); await page.keyboard.type(v?.title ?? ""); await listed(page).first().click();
     await page.getByRole("dialog").getByRole("button", { name: /^(Save|Create|Add|New)/ }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await page.getByRole("button", { name: "Move to document collection" }).click();
     const sure = page.getByRole("dialog").getByRole("button", { name: /^Move/ }); if (await sure.count()) await sure.click();
     await expect(page.getByText("Document collection", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Ready to travel?")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Before the flight/ })).toBeVisible();
   });
 
   test("record a visa", async ({ page, request }) => {
     const a = (await api<{ items: { id: string }[] }>(request, "GET", "/applications?stage=visa&pageSize=1")).items[0]; test.skip(!a, "no application");
     await page.goto(`/app/pipeline/${a?.id}?tab=visas`);
     await page.getByRole("button", { name: /New visa/ }).click();
-    const d = page.getByRole("dialog"); await d.getByLabel("Visa category").fill("Work visa (test)"); await d.getByLabel("Destination").selectOption("QA");
+    const d = page.getByRole("dialog"); await d.getByLabel("Visa category").fill("Work visa (test)"); await choose(d, /Destination/, "Qatar");
     await d.getByRole("button", { name: /^(Save|Create|Add)/ }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });

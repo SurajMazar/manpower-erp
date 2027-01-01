@@ -9,7 +9,7 @@ import { DENSITY, asDensity } from "@/design-system/tokens";
 
 /** A design applied to one part of the page only, with the same code that applies it to the whole system. */
 export function Themed({ t, dark = false, children, className }: { t: Tokens; dark?: boolean; children: ReactNode; className?: string }) {
-  const density = asDensity(t.density), config = useMemo(() => ({ ...antdTheme(t, { dark, high: false, density }), inherit: false, cssVar: { prefix: "ant", key: `preview-${dark ? "d" : "l"}` } }), [t, dark, density]), d = DENSITY[density];
+  const density = asDensity(t.density), config = useMemo(() => ({ ...antdTheme(t, { dark, high: false, density, still: true }), inherit: false, cssVar: { prefix: "ant", key: `preview-${dark ? "d" : "l"}` } }), [t, dark, density]), d = DENSITY[density];
   const style = { ...colorVars(t, dark, false), "--radius": `${t.radius}px`, "--font-body": fontStack(t.font), "--font-mono": MONO, "--font-base": `${t.fontSize}px`, "--row": `${d.row}px`, "--cell-pad": `${d.pad}px`, "--control": `${d.control}px`, fontFamily: "var(--font-body)", fontSize: "var(--font-base)", colorScheme: dark ? "dark" : "light" } as React.CSSProperties;
   return <div style={style} data-mode={dark ? "dark" : "light"} className={cn("bg-surface text-ink", className)}><ConfigProvider theme={config}>{children}</ConfigProvider></div>;
 }

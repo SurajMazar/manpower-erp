@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { ROOT, mailTo } from "./help";
+import { ROOT, choose, dated, mailTo } from "./help";
 
 test("a visitor registers, confirms the address, signs in and applies", async ({ page, request }) => {
   const email = `candidate.${Date.now()}@example.com`, password = `orbit ladder ${Date.now()} tulip`;
   await page.goto("/portal/register");
-  await page.getByLabel(/Full name/).fill("Maya Example"); await page.getByLabel(/Date of birth/).fill("1997-03-21"); await page.getByLabel(/Gender/).selectOption("female"); await page.getByLabel(/Mobile number/).fill("9845678901"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill(password); await page.getByRole("checkbox").check();
+  await page.getByLabel(/Full name/).fill("Maya Example"); await dated(page, /Date of birth/, "1997-03-21"); await choose(page, /Gender/, "Female"); await page.getByLabel(/Mobile number/).fill("9845678901"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill(password); await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText(/email/i).first()).toBeVisible();
   const link = /https?:\/\/[^\s"<>]+\/portal\/verify#[\w-]+/.exec(await mailTo(email))?.[0]; expect(link).toBeTruthy();

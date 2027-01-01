@@ -43,6 +43,13 @@ async fn same_shape(res: Response) -> Response {
         },
     }
 }
+/// Reads a body that was kept as plain JSON, with the same messages at the same fields as everywhere else.
+pub fn read<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> crate::error::Result<T> {
+    serde_path_to_error::deserialize(v).map_err(|e| match unreadable(&format!("target type: {e}")) {
+        Some((name, message)) => Error::Fields([(name, message.to_string())].into()),
+        None => Error::Bad("The request contains something that is not accepted here".into()),
+    })
+}
 /// Finds the field in messages such as `… target type: submittedOn: premature end of input at line 1 column 9`.
 fn unreadable(text: &str) -> Option<(String, &'static str)> {
     let rest = text.split_once("target type: ").or_else(|| text.split_once("query string: "))?.1;
