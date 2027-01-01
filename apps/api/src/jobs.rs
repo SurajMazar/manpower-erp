@@ -278,7 +278,7 @@ async fn run_now(State(app): State<App>, a: Auth, Path(name): Path<String>) -> R
 }
 
 // ---- notification centre ----
-pub const CATEGORIES: &[&str] = &["passports", "recruitment", "compliance", "documents", "finance", "tasks", "system", "security"];
+pub const CATEGORIES: &[&str] = &["passport", "recruitment", "visa", "compliance", "documents", "finance", "system", "security"];
 #[derive(Deserialize)]
 struct NoteQ { #[serde(default)] unread: bool, #[serde(default)] archived: bool, category: Option<String>, before: Option<DateTime<Utc>> }
 async fn notifications(State(app): State<App>, Anyone(a): Anyone, Query(q): Query<NoteQ>) -> Result<Json<Value>> {

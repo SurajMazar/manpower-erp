@@ -1,19 +1,3 @@
 "use client";
-import { useRouter, useSearchParams } from "next/navigation";
-import { api, query, str, type Rec } from "@/lib/api";
-import { Branding, Images, Smtp, Storage, Themes } from "@/components/settings";
-import { Form, Button, Field, Input, Loaded, Note, PageHeader, Panel, Switch, Tabs } from "@/design-system";
-import { useAct, useApi, useForm, useMe } from "@/lib/session";
-type Entry = { name: string; label: string; help: string; type: string; min?: number; max?: number };
-type Group = { key: string; label: string; description: string; sensitive: boolean; fields: Entry[]; value: Rec };
-export default function SettingsPage() {
-  const sp = useSearchParams(), router = useRouter(), { can } = useMe(), q = useApi<{ groups: Group[] }>("/settings"), ro = !can("settings.manage");
-  const tabs = [{ key: "general", label: "General", content: <div className="grid items-start gap-5 xl:grid-cols-2"><Company ro={ro} /><Loaded q={q}>{(d) => <>{d.groups.map((g) => <GroupForm key={g.key} g={g} ro={ro} />)}</>}</Loaded></div> }, { key: "images", label: "Images", content: <Images ro={ro} /> }, ...(can("theme.manage") ? [{ key: "look", label: "Look", content: <div className="grid gap-5"><Branding /><Themes /></div> }] : []), ...(can("integration.manage") ? [{ key: "mail", label: "Outgoing mail", content: <Smtp /> }] : []), ...(can("storage.manage") ? [{ key: "storage", label: "File storage", content: <Storage /> }] : [])];
-  return <><PageHeader title="Settings" sub="They apply to the whole company." />{ro && <Note className="mb-4">You can look at the settings. Changing them needs another permission.</Note>}<Tabs value={sp.get("tab") ?? "general"} onChange={(k) => router.replace(`/app/settings${query({ tab: k === "general" ? "" : k })}`)} tabs={tabs} /></>;
-}
-function Company({ ro }: { ro: boolean }) { const q = useApi("/organization"); return <Panel title="Company"><Loaded q={q}>{(o) => <CompanyForm o={o} ro={ro} />}</Loaded></Panel>; }
-function CompanyForm({ o, ro }: { o: Rec; ro: boolean }) { const f = useForm({ name: str(o.name), nameNe: str(o.name_ne) }, (v) => api("PATCH", "/organization", { name: v.name, nameNe: v.nameNe || null }), "Saved"); return <Form className="grid gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label="Name" required error={f.errors.name}><Input disabled={ro} value={f.v.name} onChange={(e) => f.set("name", e.target.value)} /></Field><Field label="Name in Nepali" error={f.errors.nameNe}><Input disabled={ro} value={f.v.nameNe} onChange={(e) => f.set("nameNe", e.target.value)} /></Field><p className="text-sm text-muted">Country {str(o.country)}, base currency {str(o.currency)}, time zone {str(o.timezone)}. These were fixed when the system was set up, because the books depend on them.</p>{!ro && <Button type="submit" className="justify-self-start" busy={f.busy}>Save company</Button>}</Form>; }
-function GroupForm({ g, ro }: { g: Group; ro: boolean }) {
-  const f = useForm<Rec>(g.value, (v) => api("PUT", `/settings/${g.key}`, Object.fromEntries(g.fields.map((e) => [e.name, e.type === "int" ? Number(v[e.name]) : e.type === "amount" ? str(v[e.name]) : v[e.name]]))), "Saved"), { busy } = useAct(), dirty = g.fields.some((e) => str(f.v[e.name]) !== str(g.value[e.name]));
-  return <Panel title={g.label}><Form className="grid gap-4" onSubmit={() => void f.submit()}><p className="text-muted">{g.description}</p>{f.error && <Note tone="danger">{f.error}</Note>}{g.fields.map((e) => e.type === "bool" ? <Switch key={e.name} label={e.label} checked={f.v[e.name] === true} disabled={ro} onChange={(v) => f.set(e.name, v)} /> : <Field key={e.name} label={e.label} help={e.help} error={f.errors[e.name]}><Input disabled={ro} type={e.type === "email" ? "email" : "text"} inputMode={e.type === "int" ? "numeric" : e.type === "amount" ? "decimal" : undefined} value={str(f.v[e.name])} onChange={(x) => f.set(e.name, x.target.value)} /></Field>)}{!ro && <Button type="submit" className="justify-self-start" busy={f.busy || busy} disabled={!dirty}>Save</Button>}</Form></Panel>;
-}
+import { SettingsPage } from "@/features/settings/settings";
+export default function Page() { return <SettingsPage />; }

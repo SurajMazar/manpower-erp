@@ -29,13 +29,17 @@ async fn target(tx: &mut Tx, a: &Auth, id: Uuid) -> Result<(String, String, Stri
 fn not_self(a: &Auth, id: Uuid) -> Result<()> { if a.user == id { bad("You cannot change your own access. Ask another administrator") } else { Ok(()) } }
 
 #[derive(Deserialize)]
-struct ListQ { #[serde(default)] q: String, #[serde(default)] page: i64 }
+#[serde(rename_all = "camelCase")]
+struct ListQ { #[serde(default)] q: String, #[serde(default)] page: i64, role_id: Option<Uuid>, status: Option<String> }
 async fn list(State(app): State<App>, a: Auth, Query(q): Query<ListQ>) -> Result<Json<Value>> {
     a.require("user.view")?;
     let mut tx = app.tx(a.org).await?;
     let page = q.page.clamp(1, 10_000);
-    let items = rows!(&mut tx, "select u.id, u.email, u.name, u.status, u.is_super, u.mfa_required, u.last_login_at, u.created_at, b.name as branch_name, (select coalesce(array_agg(distinct r.name), '{}') from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id) as roles from users u left join branches b on b.id = u.branch_id where u.kind = 'staff' and ($1 = '' or u.name ilike '%' || $1 || '%' or u.email ilike '%' || $1 || '%') order by u.name limit 50 offset $2", q.q.trim(), (page - 1) * 50)?;
-    let total: i64 = sqlx::query_scalar("select count(*) from users where kind = 'staff' and ($1 = '' or name ilike '%' || $1 || '%' or email ilike '%' || $1 || '%')").bind(q.q.trim()).fetch_one(&mut *tx).await?;
+    let mut items = rows!(&mut tx, "select u.id, u.email, u.name, u.status, u.is_super, u.mfa_required, u.last_login_at, u.created_at, b.name as branch_name, (select coalesce(array_agg(distinct r.name), '{}') from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id) as roles from users u left join branches b on b.id = u.branch_id where u.kind = 'staff' and ($1 = '' or u.name ilike '%' || $1 || '%' or u.email ilike '%' || $1 || '%') and ($3::uuid is null or exists (select 1 from user_roles x where x.user_id = u.id and x.role_id = $3)) and ($4::text is null or u.status::text = $4) order by u.name limit 50 offset $2", q.q.trim(), (page - 1) * 50, q.role_id, &q.status)?;
+    let ids: Vec<Uuid> = items.iter().filter_map(|u| u["id"].as_str()?.parse().ok()).collect();
+    let with: Vec<Uuid> = sqlx::query_scalar("select user_id from mfa_totp where confirmed_at is not null and user_id = any($1)").bind(&ids).fetch_all(&app.sys).await?;
+    for u in &mut items { let on = u["id"].as_str().and_then(|x| x.parse().ok()).is_some_and(|x: Uuid| with.contains(&x)); u["mfa"] = on.into(); }
+    let total: i64 = sqlx::query_scalar("select count(*) from users u where u.kind = 'staff' and ($1 = '' or u.name ilike '%' || $1 || '%' or u.email ilike '%' || $1 || '%') and ($2::uuid is null or exists (select 1 from user_roles x where x.user_id = u.id and x.role_id = $2)) and ($3::text is null or u.status::text = $3)").bind(q.q.trim()).bind(q.role_id).bind(&q.status).fetch_one(&mut *tx).await?;
     Ok(Json(json!({"items": items, "total": total, "page": page, "pageSize": 50})))
 }
 async fn one(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<Json<Value>> {

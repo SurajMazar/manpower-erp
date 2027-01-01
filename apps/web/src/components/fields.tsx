@@ -55,7 +55,8 @@ export function toBody(defs: FieldDef[], v: Rec): Rec {
   for (const d of defs) { if (!(d.name in v)) continue; const x = v[d.name]; out[d.name] = x === "" || x === undefined ? null : d.kind === "int" ? (Number.isInteger(Number(x)) ? Number(x) : x) : d.kind === "bool" ? x === true || x === "true" : x; }
   return out;
 }
-export const refPath = (to: string, id: string) => (to === "applications" ? `/app/pipeline/${id}` : to === "passports" ? `/app/passports/${id}` : to === "users" ? `/app/users/${id}` : `/app/r/${to}/${id}`);
+const OWN_PAGE: Record<string, string> = { applications: "/app/pipeline", passports: "/app/passports", users: "/app/users", documents: "/app/documents", workflows: "/app/workflows", vouchers: "/app/accounting/vouchers", invoices: "/app/accounting/invoices", settlements: "/app/accounting/settlements" };
+export const refPath = (to: string, id: string) => `${OWN_PAGE[to] ?? `/app/r/${to}`}/${id}`;
 
 export function useValue() {
   const { view } = useMe(), meta = useMeta().data;

@@ -10,6 +10,7 @@ import { Badge, Button, Dialog, Failure, Field, Form, KeyValue, Loaded, Menu, No
 import { Archive, Pencil, Plus, UserPlus } from "@/design-system/icons";
 import { CandidateAside, CandidateOverview } from "@/features/candidates/overview";
 import { StatePath } from "@/design-system/patterns/journey";
+import { PageEditor } from "@/features/website/editor";
 import { useVisit } from "@/features/shell/recent";
 import { ApiError, api, str, type Rec } from "@/lib/api";
 import { date, time, words } from "@/lib/format";
@@ -25,7 +26,7 @@ const HERE = ["candidate_education", "candidate_experience"];
 export function DetailPage() {
   const { resource, id } = useParams<{ resource: string; id: string }>(), { meta, def } = useDef(resource), q = useRecord(resource, id);
   if (!meta.data) return <Loaded q={meta}>{() => null}</Loaded>; if (!def) return <Failure error={new ApiError(404, "not_found", "")} />;
-  return <Loaded q={q} rows={9}>{(r) => <File key={id} def={def} r={r} />}</Loaded>;
+  return <Loaded q={q} rows={9}>{(r) => resource === "pages" ? <PageEditor key={id} def={def} r={r} /> : <File key={id} def={def} r={r} />}</Loaded>;
 }
 function File({ def, r }: { def: ResourceDef; r: Rec }) {
   const resource = def.name, id = str(r.id), children = useChildren(resource), { can, view } = useMe(), { meta } = useDef(resource), router = useRouter(), params = useSearchParams(), show = useValue(), { act, busy } = useAct();
