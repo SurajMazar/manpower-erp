@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/domain", "apps/api"]
+exclude = ["apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+[profile.release]
+strip = true
+lto = "thin"

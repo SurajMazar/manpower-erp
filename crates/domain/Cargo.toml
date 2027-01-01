@@ -1,0 +1,13 @@
+[package]
+name = "erp-domain"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+[lints]
+workspace = true
+[dependencies]
+chrono = { version = "0.4.46", features = ["serde"] }
+rust_decimal = { version = "1.43.0", features = ["serde-with-str"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+uuid = { version = "1.30.1", features = ["v4", "serde"] }

@@ -1,0 +1,10 @@
+packages:
+  - apps/web
+  - apps/desktop
+# Only these packages may run install scripts. Everything else is blocked.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  redis-memory-server: false
+  onnxruntime-node: false
+  protobufjs: false

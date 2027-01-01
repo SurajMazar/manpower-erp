@@ -1,0 +1,26 @@
+//! The ERP backend. `main.rs` only reads the command line; the tests use the same router.
+pub mod accounting;
+pub mod applications;
+pub mod auth;
+pub mod config;
+pub mod crypto;
+pub mod ctx;
+pub mod demands;
+pub mod documents;
+pub mod engine;
+pub mod error;
+pub mod gmail;
+pub mod http;
+pub mod images;
+pub mod jobs;
+pub mod mail;
+pub mod net;
+pub mod passports;
+pub mod pdf;
+pub mod portal;
+pub mod reports;
+pub mod scan;
+pub mod settings;
+pub mod setup;
+pub mod storage;
+pub mod users;
