@@ -11,6 +11,8 @@ export function money(v: unknown, currency?: string | null): string {
   const g = head ? `${head.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${tail}` : tail;
   return `${currency ? `${currency} ` : ""}${neg ? "−" : ""}${g}.${dec.padEnd(2, "0")}`;
 }
+/** Figures in the script of the reader. */
+export const nepali = (v: string | number, lang: Lang) => (lang === "ne" ? nepaliDigits(String(v)) : String(v));
 export const number = (v: unknown) => (v === null || v === undefined ? "–" : new Intl.NumberFormat("en-IN").format(Number(v)));
 export function date(v: unknown, view: View): string {
   if (!v) return "–"; const s = String(v);

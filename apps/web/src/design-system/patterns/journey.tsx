@@ -2,12 +2,10 @@
 import Link from "next/link";
 import { LEGS, type Leg } from "../tokens";
 import { cn } from "../utils/cn";
+import { LEG_BG, LEG_NAME, LEG_TEXT, asLeg } from "./legs";
 
-export const LEG_NAME: Record<Leg, string> = { register: "Registration", select: "Selection", medical: "Medical and training", visa: "Visa and contract", travel: "Departure" };
-export const LEG_BG: Record<Leg, string> = { register: "bg-leg-register", select: "bg-leg-select", medical: "bg-leg-medical", visa: "bg-leg-visa", travel: "bg-leg-travel" };
-export const LEG_TEXT: Record<Leg, string> = { register: "text-leg-register", select: "text-leg-select", medical: "text-leg-medical", visa: "text-leg-visa", travel: "text-leg-travel" };
+export { LEG_BG, LEG_NAME, LEG_TEXT, asLeg } from "./legs";
 const LEG_BORDER: Record<Leg, string> = { register: "border-leg-register", select: "border-leg-select", medical: "border-leg-medical", visa: "border-leg-visa", travel: "border-leg-travel" };
-export const asLeg = (x: unknown): Leg => (LEGS as readonly unknown[]).includes(x) ? (x as Leg) : "register";
 
 /** One person's way in the width of a table cell: five legs, filled as far as they have come. */
 export function MiniJourney({ leg, step, steps, label, late, stopped }: { leg: Leg; step: number; steps: number; label: string; late?: boolean; stopped?: boolean }) {

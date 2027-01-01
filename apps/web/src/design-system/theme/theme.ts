@@ -16,7 +16,7 @@ export function readable(c: string, on: string[], toward: Rgb): string { for (le
 const over = (c: string) => (contrast(c, "#ffffff") >= 4.5 ? "#ffffff" : hex(BLACK));
 const LATIN: Record<string, string> = { plex: '"IBM Plex Sans", "IBM Plex Sans Devanagari"', inter: '"Inter Variable", "Noto Sans Devanagari Variable"', noto: '"Noto Sans Devanagari Variable", "Inter Variable"', system: 'system-ui, -apple-system, "Segoe UI", "IBM Plex Sans Devanagari"' };
 export const fontStack = (k: string) => `${LATIN[k] ?? LATIN.plex ?? ""}, system-ui, sans-serif`;
-export const MONO = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
+export const MONO = '"IBM Plex Mono", "IBM Plex Sans Devanagari", ui-monospace, "SF Mono", Menlo, monospace';
 
 export const complete = (raw: Partial<Tokens> | null | undefined): Tokens => {
   const t = { ...DEFAULT, ...raw }, ok = (v: string, d: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);

@@ -1,0 +1,10 @@
+import { Prose } from "@/components/prose";
+import { EmployerForm } from "@/components/site";
+import { lang } from "@/lib/lang";
+import { pub, type PageDoc } from "@/lib/site";
+export const metadata = { title: "For employers", description: "Tell the office which workers you need." };
+export default async function Employers() {
+  const [p, { lang: l, t, pick }] = await Promise.all([pub<PageDoc>("/pages/employers"), lang()]);
+  const need = [[t("The work", "काम"), t("Job, number of people and skills.", "काम, संख्या र सीप।")], [t("The terms", "सर्त"), t("Salary, hours, length of the contract, food and accommodation.", "तलब, समय, करार अवधि, खाना र बसोबास।")], [t("The papers", "कागजात"), t("A demand letter, a power of attorney and a sample contract. The office tells you which others your country needs.", "मागपत्र, अख्तियारनामा र नमुना करार। तपाईंको देशका लागि अरू के चाहिन्छ, कार्यालयले बताउँछ।")]];
+  return <div className="site grid items-start gap-x-16 gap-y-12 py-12 lg:grid-cols-[minmax(0,1fr)_28rem]"><div><h1 className="title text-balance">{p ? pick(p.title, p.title_ne) : t("You need people. Tell us who.", "कामदार चाहियो? हामीलाई भन्नुहोस्।")}</h1>{p ? <div className="mt-6"><Prose>{pick(p.body, p.body_ne)}</Prose></div> : <><p className="mt-4 max-w-[56ch] lead text-muted">{t("Your request reaches the recruitment desk as a case with a number. Somebody answers by phone or email.", "तपाईंको अनुरोध नम्बरसहित भर्ना शाखामा पुग्छ। फोन वा इमेलबाट जवाफ आउँछ।")}</p><h2 className="head mt-12">{t("What we ask you for", "हामी के माग्छौं")}</h2><dl className="mt-4 border-t-2 border-ink">{need.map(([k, v]) => <div key={k} className="grid gap-x-8 border-b py-5 sm:grid-cols-[10rem_minmax(0,1fr)]"><dt className="font-semibold">{k}</dt><dd className="text-muted">{v}</dd></div>)}</dl></>}</div><section aria-labelledby="enquiry" className="border-t-4 border-stamp bg-bg p-6"><h2 id="enquiry" className="mb-4 text-xl font-semibold">{t("Ask for workers", "कामदार माग्नुहोस्")}</h2><EmployerForm lang={l} /></section></div>;
+}
