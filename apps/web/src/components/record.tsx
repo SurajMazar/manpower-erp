@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ApiError, api, query, str, type Rec } from "@/lib/api";
 import { useForm, useMe, useMeta, useApi, type FieldDef, type ResourceDef } from "@/lib/session";
 import { FieldInput, RecordPicker, refPath, toBody } from "./fields";
-import { Button, Check, Field, Loaded, Note, Sheet, confirm, toast } from "./ui";
+import { Form, Button, Check, Field, Loaded, Note, Sheet, confirm, toast } from "@/design-system";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 
@@ -22,11 +22,11 @@ export function RecordForm({ def, record, preset, done, cancel }: { def: Resourc
     catch (e) { if (e instanceof ApiError && e.code === "possible_duplicate" && def.name === "candidates") { const d = await api<{ items: Rec[] }>("GET", `/candidates/duplicates${query({ name: v.full_name, dob: v.date_of_birth, phone: v.phone })}`).catch(() => ({ items: [] as Rec[] })); setDupes(d.items); } throw e; }
   }, `${def.label} ${create ? "created" : "saved"}`, (r) => done(r as Rec));
   const sections = [...new Set(defs.map((d) => d.section ?? ""))];
-  return <form onSubmit={(e) => void f.submit(e)} noValidate className="grid gap-5">{f.error && <Note tone="danger">{f.error}</Note>}
+  return <Form onSubmit={() => void f.submit()} className="grid gap-5">{f.error && <Note tone="danger">{f.error}</Note>}
     {dupes && <div className="rounded-md border border-warn p-3"><p className="font-medium">People who look the same</p><ul className="mt-1 grid gap-1">{dupes.map((d) => <li key={str(d.id)}><Link className="text-primary-text underline" href={refPath("candidates", str(d.id))}>{str(d.number)} · {str(d.full_name)}</Link></li>)}</ul><Check className="mt-2" label="This is a different person. Save anyway" checked={sure} onChange={(e) => setSure(e.target.checked)} /></div>}
     {sections.map((s) => <fieldset key={s} className="grid min-w-0 gap-4 sm:grid-cols-2">{s && <legend className="mb-3 w-full border-b pb-1 font-semibold">{s}</legend>}{defs.filter((d) => (d.section ?? "") === s).map((d) => d.kind === "bool" ? <div key={d.name} className="sm:col-span-2"><FieldInput def={d} value={f.v[d.name]} all={{ ...record, ...f.v }} onChange={(x) => f.set(d.name, x)} /></div> : <Field key={d.name} className={["long_text", "tags", "scores"].includes(d.kind) || d.name === def.title ? "sm:col-span-2" : ""} label={d.label} required={d.required} error={f.errors[d.name]} help={d.help}><FieldInput def={d} value={f.v[d.name]} all={{ ...record, ...f.v }} label={str(record?.[`${d.name}_label`])} onChange={(x) => f.set(d.name, x)} /></Field>)}</fieldset>)}
     {branched && <Field label="Branch" error={f.errors.branch_id} help="Leave empty to use your own branch"><RecordPicker from="branches" value={branch} label={str(record?.branch_id_label)} onChange={setBranch} /></Field>}
-    <div className="sticky -bottom-5 -mx-5 flex justify-end gap-2 border-t bg-surface px-5 py-3"><Button onClick={cancel}>Cancel</Button><Button type="submit" look="primary" busy={f.busy}>{create ? `Create ${def.label.toLowerCase()}` : "Save changes"}</Button></div></form>;
+    <div className="sticky -bottom-5 -mx-5 flex justify-end gap-2 border-t bg-surface px-5 py-3"><Button onClick={cancel}>Cancel</Button><Button type="submit" look="primary" busy={f.busy}>{create ? `Create ${def.label.toLowerCase()}` : "Save changes"}</Button></div></Form>;
 }
 export function RecordSheet({ resource, record, preset, open, onClose, done }: { resource: string; record?: Rec; preset?: Rec; open: boolean; onClose: () => void; done?: (r: Rec) => void }) {
   const meta = useMeta(), def = meta.data?.resources.find((r) => r.name === resource);

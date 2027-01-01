@@ -6,6 +6,7 @@ pub mod config;
 pub mod crypto;
 pub mod ctx;
 pub mod demands;
+pub mod desk;
 pub mod documents;
 pub mod engine;
 pub mod error;

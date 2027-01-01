@@ -1,12 +1,12 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Eye, FileUp, ShieldAlert, Upload } from "lucide-react";
+import { Download, Eye, FileUp, ShieldAlert, Upload } from "@/design-system/icons";
 import { useRef, useState, type DragEvent } from "react";
 import { api, openFile, str, type Page, type Rec } from "@/lib/api";
 import { bytes, date, time, words } from "@/lib/format";
 import { useAct, useApi, useForm, useMe } from "@/lib/session";
 import { DateInput, RecordPicker, StatusBadge, refPath } from "./fields";
-import { Badge, Button, Dialog, Empty, Field, Hint, IconButton, Input, KeyValue, Loaded, Note, Pager, Panel, Sheet, Table, cn, confirm, toast } from "./ui";
+import { Form, Badge, Button, Dialog, Empty, Field, Hint, IconButton, Input, KeyValue, Loaded, Note, Pager, Panel, Sheet, Table, cn, confirm, toast } from "@/design-system";
 import Link from "next/link";
 
 /** Images get a smaller working copy in the browser only for the preview; the real optimisation happens on the server. */
@@ -20,7 +20,7 @@ export function UploadForm({ owner, id, type, expires, done, cancel, versionOf }
     const b = new FormData(); if (!versionOf) { b.set("ownerType", owner); b.set("ownerId", id); b.set("typeId", v.typeId); } if (v.title) b.set("title", v.title); if (v.expiresOn) b.set("expiresOn", v.expiresOn); if (v.file) b.set("file", v.file);
     return api<Rec>("POST", versionOf ? `/documents/${versionOf}/versions` : "/documents", b);
   }, versionOf ? "New version uploaded" : "Document uploaded", (r) => done(r as Rec));
-  return <form className="grid gap-4" onSubmit={(e) => void f.submit(e)}>{f.error && <Note tone="danger">{f.error}</Note>}{!versionOf && <Field label="Document type" required error={f.errors.typeId}><RecordPicker from="document_types" value={f.v.typeId} {...(type ? { label: type.label } : {})} onChange={(v, h) => { f.set("typeId", v ?? ""); setHit(h); }} /></Field>}<FileDrop file={f.v.file} onFile={(x) => f.set("file", x)} error={f.errors.file} />{!versionOf && <Field label="Title" error={f.errors.title} help="Leave empty to use the document type"><Input value={f.v.title} onChange={(e) => f.set("title", e.target.value)} /></Field>}{(versionOf || !hit || hit.has_expiry !== false) && <Field label="Expiry date" error={f.errors.expiresOn} required={hit?.has_expiry === true}><DateInput value={f.v.expiresOn} onChange={(x) => f.set("expiresOn", x)} /></Field>}<div className="flex justify-end gap-2"><Button onClick={cancel}>Cancel</Button><Button type="submit" look="primary" busy={f.busy} disabled={!f.v.file}>Upload</Button></div></form>;
+  return <Form className="grid gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}{!versionOf && <Field label="Document type" required error={f.errors.typeId}><RecordPicker from="document_types" value={f.v.typeId} {...(type ? { label: type.label } : {})} onChange={(v, h) => { f.set("typeId", v ?? ""); setHit(h); }} /></Field>}<FileDrop file={f.v.file} onFile={(x) => f.set("file", x)} error={f.errors.file} />{!versionOf && <Field label="Title" error={f.errors.title} help="Leave empty to use the document type"><Input value={f.v.title} onChange={(e) => f.set("title", e.target.value)} /></Field>}{(versionOf || !hit || hit.has_expiry !== false) && <Field label="Expiry date" error={f.errors.expiresOn} required={hit?.has_expiry === true}><DateInput value={f.v.expiresOn} onChange={(x) => f.set("expiresOn", x)} /></Field>}<div className="flex justify-end gap-2"><Button onClick={cancel}>Cancel</Button><Button type="submit" look="primary" busy={f.busy} disabled={!f.v.file}>Upload</Button></div></Form>;
 }
 export async function openDocument(id: string, download: boolean, version?: number): Promise<void> {
   const r = await api<{ url: string }>("POST", `/documents/${id}/access`, { download, ...(version ? { version } : {}) });

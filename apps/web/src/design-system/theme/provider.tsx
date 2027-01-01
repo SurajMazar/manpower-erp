@@ -1,0 +1,25 @@
+"use client";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
+import { App, ConfigProvider } from "antd";
+import enUS from "antd/locale/en_US";
+import neNP from "antd/locale/ne_NP";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { asDensity } from "../tokens";
+import { antdTheme } from "./antd";
+import { isDark, writeLook, type Look } from "./appearance";
+import { complete, type Tokens } from "./theme";
+import { Messenger } from "../components/messages";
+
+type Value = { look: Look; setLook: (l: Partial<Omit<Look, "was">>) => void; tokens: Tokens; dark: boolean };
+const Ctx = createContext<Value | null>(null);
+export function useLook() { const c = useContext(Ctx); if (!c) throw new Error("used outside the design system"); return c; }
+
+/** The single Ant Design configuration of the whole app. Order of precedence: the person, then the published theme, then the defaults. */
+export function DesignSystem({ children, theme, initial, lang }: { children: ReactNode; theme: Partial<Tokens> | null | undefined; initial: Look; lang: "en" | "ne" }) {
+  const tokens = useMemo(() => complete(theme), [theme]), [look, set] = useState(initial), dark = isDark(look), high = look.contrast === "high", density = look.density ?? asDensity(tokens.density);
+  const setLook = useCallback((n: Partial<Omit<Look, "was">>) => set((o) => { const x = { ...o, ...n }; return x.mode === o.mode && x.contrast === o.contrast && x.density === o.density ? o : x; }), []);
+  useEffect(() => { const mq = matchMedia("(prefers-color-scheme: dark)"), sync = () => set((o) => { const was = mq.matches ? "dark" : "light"; return o.was === was ? o : { ...o, was }; }); sync(); mq.addEventListener("change", sync); return () => mq.removeEventListener("change", sync); }, []);
+  useEffect(() => { const d = document.documentElement.dataset; d.mode = dark ? "dark" : "light"; d.contrast = look.contrast; d.density = density; writeLook(look); }, [dark, density, look]);
+  const config = useMemo(() => antdTheme(tokens, { dark, high, density }), [tokens, dark, high, density]), value = useMemo(() => ({ look, setLook, tokens, dark }), [look, setLook, tokens, dark]);
+  return <AntdRegistry layer><ConfigProvider theme={config} locale={lang === "ne" ? neNP : enUS} button={{ autoInsertSpace: false }} form={{ colon: false }} wave={{ disabled: true }}><App message={{ maxCount: 4 }} component={false}><Ctx.Provider value={value}>{children}<Messenger /></Ctx.Provider></App></ConfigProvider></AntdRegistry>;
+}

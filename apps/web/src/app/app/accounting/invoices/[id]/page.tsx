@@ -1,5 +1,5 @@
 "use client";
-import { Printer } from "lucide-react";
+import { Printer } from "@/design-system/icons";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -7,7 +7,7 @@ import { api, openFile, str, type Rec } from "@/lib/api";
 import { date, money, words } from "@/lib/format";
 import { StatusBadge } from "@/components/fields";
 import { InvoiceForm, SettlementForm } from "@/components/money";
-import { Badge, Button, Empty, KeyValue, Loaded, Menu, Note, PageHeader, Panel, Sheet, Table, confirm } from "@/components/ui";
+import { Badge, Button, Empty, KeyValue, Loaded, Menu, Note, PageHeader, Panel, Sheet, Table, confirm } from "@/design-system";
 import { useAct, useApi, useMe } from "@/lib/session";
 export default function InvoicePage() {
   const { id } = useParams<{ id: string }>(), q = useApi(`/accounting/invoices/${id}`), { can, view } = useMe(), { act } = useAct(), router = useRouter(), [pay, setPay] = useState(false), [fix, setFix] = useState(false);

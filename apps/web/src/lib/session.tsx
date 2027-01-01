@@ -1,13 +1,12 @@
 "use client";
 import { QueryClient, QueryClientProvider, keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { Tooltip } from "radix-ui";
-import { createContext, useCallback, useContext, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Button, ConfirmHost, Dialog, Field, Input, Loaded, Toasts, toast } from "@/components/ui";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { Form, Button, Dialog, Field, Input, Loaded, toast } from "@/design-system";
 import { ApiError, api, setCsrf, useStepUp, type Rec } from "./api";
 import type { View } from "./format";
 
 export type Me = { id: string; name: string; email: string; kind: "staff" | "candidate"; isSuper: boolean; branchId: string | null; locale: "en" | "ne"; permissions: string[]; organization: { id: string; name: string; name_ne: string | null; currency: string }; prefs: Prefs; mfa: boolean; csrf: string };
-export type Prefs = { mode?: "light" | "dark" | "system"; contrast?: "normal" | "high"; density?: "comfortable" | "compact"; calendar?: "ad" | "bs"; sound?: boolean; volume?: number; desktop?: boolean; voice?: boolean; notifications?: Record<string, { app?: boolean; email?: boolean; sound?: boolean }> } & Rec;
+export type Prefs = { mode?: "light" | "dark" | "system"; contrast?: "normal" | "high"; density?: "comfortable" | "standard" | "compact"; calendar?: "ad" | "bs"; sound?: boolean; volume?: number; desktop?: boolean; voice?: boolean; notifications?: Record<string, { app?: boolean; email?: boolean; sound?: boolean }> } & Rec;
 export type FieldDef = { name: string; label: string; kind: string; required: boolean; list: boolean; filter: boolean; fixed: boolean; system: boolean; encrypted: boolean; sensitive: string | null; reference: string | null; options: { value: string; label: string }[]; section: string | null; help: string | null; default: string | null; min: number | null; max: number | null };
 export type ResourceDef = { name: string; label: string; plural: string; permission: string; group: string; title: string; number: string | null; managed: boolean; nav: boolean; fields: FieldDef[]; states: { key: string; label: string; tone: string }[]; transitions: { from: string; to: string; label: string; permission: string | null; reason: boolean }[] };
 export type Meta = { resources: ResourceDef[]; countries: { value: string; label: string }[]; currencies: string[]; permissions: Record<string, string>; gates: string[]; conditionFields: string[] };
@@ -17,7 +16,7 @@ export function useMe() { const c = useContext(Ctx); if (!c) throw new Error("us
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: (n, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && n < 2 } } }));
-  return <QueryClientProvider client={client}><Tooltip.Provider>{children}<ConfirmHost /><StepUpHost /><Toasts /></Tooltip.Provider></QueryClientProvider>;
+  return <QueryClientProvider client={client}>{children}<StepUpHost /></QueryClientProvider>;
 }
 export const useApi = <T = Rec,>(path: string | null, o: { every?: number; stale?: number; keep?: boolean } = {}): UseQueryResult<T> => useQuery<T, Error, T, (string | null)[]>({ queryKey: [path], queryFn: () => api<T>("GET", path ?? ""), enabled: path !== null, ...(o.every ? { refetchInterval: o.every } : {}), ...(o.stale ? { staleTime: o.stale } : {}), ...(o.keep ? { placeholderData: keepPreviousData as never } : {}) });
 /** What the staff app knows about its records. Candidates have no access to it and do not need it. */
@@ -39,8 +38,8 @@ export function useAct() {
 export function useForm<V extends Rec>(initial: V, send: (v: V) => Promise<unknown>, done?: string, after?: (r: unknown) => void) {
   const qc = useQueryClient(); const [v, setV] = useState<V>(initial), [errors, setErrors] = useState<Record<string, string>>({}), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const set = useCallback((k: keyof V & string, x: unknown) => { setV((o) => ({ ...o, [k]: x })); setErrors((e) => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n; }); }, []);
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault(); if (busy) return; setBusy(true); setError(""); setErrors({});
+  const submit = async () => {
+    if (busy) return; setBusy(true); setError(""); setErrors({});
     try { const r = await send(v); if (done) toast(done); await qc.invalidateQueries(); after?.(r); }
     catch (x) { if (x instanceof ApiError) { setErrors(x.fields); setError(x.message); requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); } else setError("This did not work. Try again"); }
     finally { setBusy(false); }
@@ -59,8 +58,8 @@ export function Session({ kind, children }: { kind: "staff" | "candidate"; child
 
 function StepUpHost() {
   const { resolve, answer } = useStepUp(); const [value, setValue] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const mfa = useQuery<Me>({ queryKey: ["/auth/me"], enabled: false }).data?.mfa ?? false;
+  const mfa = useQueryClient().getQueryData<Me>(["/auth/me"])?.mfa ?? false;
   if (!resolve) return null;
-  const go = async (e: FormEvent) => { e.preventDefault(); setBusy(true); setError(""); try { await api("POST", "/auth/step-up", mfa ? { code: value } : { password: value }, { retried: true }); setValue(""); answer(true); } catch (x) { setError(x instanceof ApiError ? (Object.values(x.fields)[0] ?? x.message) : "This did not work"); } finally { setBusy(false); } };
-  return <Dialog open onClose={() => { setValue(""); setError(""); answer(false); }} title="Confirm that it is you" description="This action needs a fresh confirmation. It is valid for 10 minutes."><form onSubmit={(e) => void go(e)} className="grid gap-4"><Field label={mfa ? "Code from your authenticator app" : "Your password"} error={error} required><Input autoFocus type={mfa ? "text" : "password"} inputMode={mfa ? "numeric" : undefined} autoComplete={mfa ? "one-time-code" : "current-password"} value={value} onChange={(e) => setValue(e.target.value)} /></Field><Button type="submit" look="primary" busy={busy}>Confirm</Button></form></Dialog>;
+  const go = async () => { setBusy(true); setError(""); try { await api("POST", "/auth/step-up", mfa ? { code: value } : { password: value }, { retried: true }); setValue(""); answer(true); } catch (x) { setError(x instanceof ApiError ? (Object.values(x.fields)[0] ?? x.message) : "This did not work"); } finally { setBusy(false); } };
+  return <Dialog open onClose={() => { setValue(""); setError(""); answer(false); }} title="Confirm that it is you" description="This action needs a fresh confirmation. It is valid for 10 minutes."><Form onSubmit={() => void go()} className="grid gap-4"><Field label={mfa ? "Code from your authenticator app" : "Your password"} error={error} required><Input autoFocus type={mfa ? "text" : "password"} inputMode={mfa ? "numeric" : undefined} autoComplete={mfa ? "one-time-code" : "current-password"} value={value} onChange={(e) => setValue(e.target.value)} /></Field><Button type="submit" look="primary" busy={busy}>Confirm</Button></Form></Dialog>;
 }

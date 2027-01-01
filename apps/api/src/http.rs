@@ -6,7 +6,7 @@ use std::{net::SocketAddr, time::{Duration, Instant}};
 
 pub fn router(app: App) -> Router {
     let big = || DefaultBodyLimit::max(27 * 1024 * 1024);
-    let v1 = Router::new().merge(auth::routes()).merge(users::routes()).merge(documents::routes().layer(big())).merge(passports::routes()).merge(demands::routes()).merge(applications::routes()).merge(accounting::routes()).merge(reports::routes()).merge(jobs::routes()).merge(settings::routes()).merge(mail::routes()).merge(storage::routes()).merge(gmail::routes()).merge(portal::routes()).merge(engine::routes().layer(DefaultBodyLimit::max(8 * 1024 * 1024)))
+    let v1 = Router::new().merge(auth::routes()).merge(users::routes()).merge(documents::routes().layer(big())).merge(passports::routes()).merge(demands::routes()).merge(applications::routes()).merge(accounting::routes()).merge(reports::routes()).merge(desk::routes()).merge(jobs::routes()).merge(settings::routes()).merge(mail::routes()).merge(storage::routes()).merge(gmail::routes()).merge(portal::routes()).merge(engine::routes().layer(DefaultBodyLimit::max(8 * 1024 * 1024)))
         .fallback(|| async { Error::NotFound });
     Router::new().nest("/api/v1", v1).route("/healthz", get(|| async { "ok" })).route("/readyz", get(ready)).fallback(|| async { Error::NotFound })
         .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_: Box<dyn std::any::Any + Send>| Error::Internal(anyhow::anyhow!("a handler panicked")).into_response()))

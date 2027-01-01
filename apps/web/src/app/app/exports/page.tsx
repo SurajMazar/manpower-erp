@@ -2,7 +2,7 @@
 import { api, str, type Rec } from "@/lib/api";
 import { bytes, time, words } from "@/lib/format";
 import { StatusBadge } from "@/components/fields";
-import { Button, Empty, Loaded, PageHeader, Panel, Table } from "@/components/ui";
+import { Button, Empty, Loaded, PageHeader, Panel, Table } from "@/design-system";
 import { useAct, useApi, useMe } from "@/lib/session";
 export default function ExportsPage() {
   const q = useApi<{ items: Rec[] }>("/exports", { every: 5000 }), { view } = useMe(), { act } = useAct();

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Empty, Input, Loaded, PageHeader, Panel } from "@/components/ui";
+import { Empty, Input, Loaded, PageHeader, Panel } from "@/design-system";
 import { useApi, useMe } from "@/lib/session";
 export default function ReportsPage() {
   const q = useApi<{ items: { key: string; title: string; titleNe: string; group: string }[] }>("/reports"), { view } = useMe(), [t, setT] = useState("");

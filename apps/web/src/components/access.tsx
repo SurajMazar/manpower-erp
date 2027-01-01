@@ -2,7 +2,7 @@
 import { str, type Rec } from "@/lib/api";
 import { words } from "@/lib/format";
 import { useApi } from "@/lib/session";
-import type { Option } from "./ui";
+import type { Option } from "@/design-system";
 export const SCOPES: Option[] = [{ value: "own", label: "Only their own" }, { value: "assigned", label: "Assigned to them" }, { value: "department", label: "Their department" }, { value: "branch", label: "Their branch" }, { value: "org", label: "The whole company" }];
 export const scopeLabel = (s: unknown) => SCOPES.find((x) => x.value === s)?.label ?? words(s);
 export type Role = { id: string; name: string; description: string | null; is_builtin: boolean; parent_id: string | null; permissions: Record<string, string>; users: number };

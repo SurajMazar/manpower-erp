@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
-import { Loaded, Skeleton } from "@/components/ui";
+import { Loaded, Skeleton } from "@/design-system";
 import type { Workflow } from "@/components/builder";
 import { useApi } from "@/lib/session";
 const Builder = dynamic(() => import("@/components/builder").then((m) => m.Builder), { ssr: false, loading: () => <Skeleton rows={10} /> });

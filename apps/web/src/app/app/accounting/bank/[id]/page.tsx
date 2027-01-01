@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, str, type Rec } from "@/lib/api";
 import { date, money } from "@/lib/format";
 import { cents, fromCents } from "@/components/money";
-import { Badge, Button, Dialog, Empty, Loaded, Note, PageHeader, Panel, Table } from "@/components/ui";
+import { Badge, Button, Dialog, Empty, Loaded, Note, PageHeader, Panel, Table } from "@/design-system";
 import { useAct, useApi, useMe } from "@/lib/session";
 const signed = (v: unknown) => { const s = str(v); return s.startsWith("-") ? -cents(s.slice(1)) : cents(s); };
 export default function StatementPage() {

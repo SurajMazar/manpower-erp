@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
+import { LOOK_COOKIE, isDark, readLook } from "@/design-system/theme/appearance";
+import { DesignSystem } from "@/design-system/theme/provider";
+import { complete, themeCss, type Tokens } from "@/design-system/theme/theme";
+import { lang } from "@/lib/lang";
 import { site } from "@/lib/site";
-import { themeCss, type Tokens } from "@/lib/theme";
 import { Providers } from "@/lib/session";
 import "./globals.css";
 
@@ -13,9 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default async function Root({ children }: { children: ReactNode }) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined, s = await site();
-  const theme = s?.theme as Partial<Tokens> | null | undefined;
-  // Applies the saved light or dark choice before the first paint.
-  const boot = `try{var p=JSON.parse(localStorage.getItem("erp-look")||"{}"),d=document.documentElement;d.dataset.mode=p.mode==="dark"||(p.mode==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";if(p.contrast)d.dataset.contrast=p.contrast;if(p.density)d.dataset.density=p.density}catch(e){}`;
-  return <html lang="en" data-mode="light" data-density={theme?.density ?? "comfortable"} suppressHydrationWarning><head><style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeCss(theme) }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: boot }} /></head><body><Providers>{children}</Providers></body></html>;
+  const nonce = (await headers()).get("x-nonce") ?? undefined, [s, jar, { lang: l }] = await Promise.all([site(), cookies(), lang()]);
+  const theme = complete(s?.theme as Partial<Tokens> | null | undefined), look = readLook(jar.get(LOOK_COOKIE)?.value, theme.mode);
+  return <html lang={l} data-mode={isDark(look) ? "dark" : "light"} data-contrast={look.contrast} data-density={look.density ?? theme.density} suppressHydrationWarning><head><style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeCss(theme) }} /></head><body><DesignSystem theme={theme} initial={look} lang={l}><Providers>{children}</Providers></DesignSystem></body></html>;
 }

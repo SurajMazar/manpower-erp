@@ -1,12 +1,12 @@
 "use client";
-import { Download, Eye } from "lucide-react";
+import { Download, Eye } from "@/design-system/icons";
 import { useState } from "react";
 import { FileDrop } from "@/components/documents";
 import { DateInput } from "@/components/fields";
 import { useT } from "@/components/portal";
 import { api, str, type Rec } from "@/lib/api";
 import { bytes, date } from "@/lib/format";
-import { Badge, Button, Empty, Field, IconButton, Loaded, Note, PageHeader, Panel, Select, Sheet } from "@/components/ui";
+import { Form, Badge, Button, Empty, Field, IconButton, Loaded, Note, PageHeader, Panel, Select, Sheet } from "@/design-system";
 import { useAct, useApi, useForm, useMe } from "@/lib/session";
 export default function Papers() {
   const q = useApi<{ items: Rec[] }>("/portal/documents", { every: 20_000 }), t = useT(), { view } = useMe(), { act } = useAct(), [add, setAdd] = useState(false);
@@ -17,5 +17,5 @@ export default function Papers() {
 function Upload({ done }: { done: () => void }) {
   const types = useApi<{ items: { id: string; name: string; code: string; has_expiry: boolean }[] }>("/portal/document-types"), t = useT();
   const f = useForm({ typeId: "", expiresOn: "", file: null as File | null }, (v) => { const b = new FormData(); b.append("typeId", v.typeId); if (v.expiresOn) b.append("expiresOn", v.expiresOn); if (v.file) b.append("file", v.file); return api("POST", "/portal/documents", b); }, t("Received. The office checks it", "प्राप्त भयो। कार्यालयले जाँच्नेछ"), done), type = types.data?.items.find((x) => x.id === f.v.typeId);
-  return <form className="grid gap-4" onSubmit={(e) => void f.submit(e)}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label={t("What is it", "के हो")} required error={f.errors.typeId}><Select value={f.v.typeId} empty={t("Choose…", "छान्नुहोस्…")} onChange={(e) => f.set("typeId", e.target.value)} options={(types.data?.items ?? []).map((x) => ({ value: x.id, label: x.name }))} /></Field>{type?.has_expiry && <Field label={t("Valid until", "मान्य मिति")} required error={f.errors.expiresOn}><DateInput value={f.v.expiresOn} onChange={(v) => f.set("expiresOn", v)} /></Field>}<FileDrop file={f.v.file} onFile={(x) => f.set("file", x)} accept="image/*,application/pdf" error={f.errors.file} /><p className="text-sm text-muted">{t("A photo from your phone is fine. All four corners should be visible.", "फोनको फोटो भए हुन्छ। चारै कुना देखिनुपर्छ।")}</p><Button type="submit" look="primary" busy={f.busy} disabled={!f.v.file || !f.v.typeId}>{t("Send", "पठाउनुहोस्")}</Button></form>;
+  return <Form className="grid gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label={t("What is it", "के हो")} required error={f.errors.typeId}><Select value={f.v.typeId} empty={t("Choose…", "छान्नुहोस्…")} onChange={(picked) => f.set("typeId", picked)} options={(types.data?.items ?? []).map((x) => ({ value: x.id, label: x.name }))} /></Field>{type?.has_expiry && <Field label={t("Valid until", "मान्य मिति")} required error={f.errors.expiresOn}><DateInput value={f.v.expiresOn} onChange={(v) => f.set("expiresOn", v)} /></Field>}<FileDrop file={f.v.file} onFile={(x) => f.set("file", x)} accept="image/*,application/pdf" error={f.errors.file} /><p className="text-sm text-muted">{t("A photo from your phone is fine. All four corners should be visible.", "फोनको फोटो भए हुन्छ। चारै कुना देखिनुपर्छ।")}</p><Button type="submit" look="primary" busy={f.busy} disabled={!f.v.file || !f.v.typeId}>{t("Send", "पठाउनुहोस्")}</Button></Form>;
 }

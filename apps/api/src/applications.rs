@@ -199,7 +199,8 @@ async fn board(State(app): State<App>, a: Auth, Query(q): Query<BoardQ>) -> Resu
     let Some(version) = q.version_id.or_else(|| versions.first().and_then(|v| v["id"].as_str()).and_then(|s| s.parse().ok())) else { return Ok(Json(json!({"versions": [], "columns": []}))) };
     let g: Graph = serde_json::from_value(sqlx::query_scalar("select graph from workflow_versions where id = $1").bind(version).fetch_one(&mut *tx).await?)?;
     let cards = rows!(&mut tx, format!("select * from (select {LIST}, row_number() over (partition by t.stage order by t.stage_since desc) as rank, count(*) over (partition by t.stage) as in_stage from {JOIN} where {scope} and t.workflow_version_id = $1 and ($2::uuid is null or t.vacancy_id = $2) and ($3::uuid is null or t.assigned_to = $3)) z where rank <= 50"), version, q.vacancy_id, q.mine.unwrap_or(false).then_some(a.user))?;
-    let columns: Vec<Value> = g.stages.iter().map(|s| { let c: Vec<&Value> = cards.iter().filter(|c| c["stage"] == s.key).collect(); json!({"key": s.key, "name": s.name, "kind": s.kind, "count": c.first().map_or(0, |c| c["in_stage"].as_i64().unwrap_or(0)), "cards": c}) }).collect();
+    let legs = crate::desk::legs(&g);
+    let columns: Vec<Value> = g.stages.iter().map(|s| { let c: Vec<&Value> = cards.iter().filter(|c| c["stage"] == s.key).collect(); json!({"key": s.key, "name": s.name, "kind": s.kind, "leg": legs.get(&s.key), "count": c.first().map_or(0, |c| c["in_stage"].as_i64().unwrap_or(0)), "cards": c}) }).collect();
     Ok(Json(json!({"versions": versions, "version": version, "columns": columns, "moves": g.transitions})))
 }
 
@@ -278,7 +279,8 @@ async fn one(State(app): State<App>, a: Auth, Path(id): Path<Uuid>) -> Result<Js
         moves.push(json!({"to": t.to, "name": s.name, "label": t.label, "kind": s.kind, "requiresApproval": t.requires_approval, "blockers": stage_blockers(&app, &mut tx, id, &l, &t.to).await?}));
     }
     r["moves"] = if a.can("application.move") { moves.into() } else { json!([]) };
-    r["stages"] = serde_json::to_value(l.graph.stages.iter().map(|s| json!({"key": s.key, "name": s.name, "kind": s.kind})).collect::<Vec<_>>())?;
+    let legs = crate::desk::legs(&l.graph);
+    r["stages"] = serde_json::to_value(l.graph.stages.iter().map(|s| json!({"key": s.key, "name": s.name, "kind": s.kind, "leg": legs.get(&s.key)})).collect::<Vec<_>>())?;
     r["history"] = rows!(&mut tx, "select e.id, e.from_stage, e.to_stage, e.reason, e.at, u.name as actor_name from application_events e left join users u on u.id = e.actor_id where e.application_id = $1 order by e.at desc, e.id", id)?.into();
     r["pendingMove"] = rows!(&mut tx, "select r.id, r.to_stage, r.reason, r.requested_by, u.name as requested_by_name, r.created_at from move_requests r join users u on u.id = r.requested_by where r.application_id = $1 and r.status = 'pending'", id)?.into_iter().next().unwrap_or(Value::Null);
     Ok(Json(r))

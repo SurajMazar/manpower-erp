@@ -1,7 +1,7 @@
 "use client";
 import { str, type Rec } from "@/lib/api";
 import { addDays, date, number, today } from "@/lib/format";
-import { Badge, Empty, Loaded, PageHeader, Panel, Table } from "@/components/ui";
+import { Badge, Empty, Loaded, PageHeader, Panel, Table } from "@/design-system";
 import { useApi, useMe, useMeta } from "@/lib/session";
 export default function RegisterPage() {
   const q = useApi<{ items: Rec[] }>("/lt-register"), { view } = useMe(), meta = useMeta().data;

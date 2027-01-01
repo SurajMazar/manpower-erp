@@ -1,5 +1,5 @@
 "use client";
-import { CheckCircle2, CircleAlert, UserPlus } from "lucide-react";
+import { CheckCircle2, CircleAlert, UserPlus } from "@/design-system/icons";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import { DocumentList } from "@/components/documents";
 import { RecordPicker, StatusBadge } from "@/components/fields";
 import { History, Timeline } from "@/components/history";
 import { RecordSheet, useChildren } from "@/components/record";
-import { Badge, Button, Dialog, Empty, Field, KeyValue, Loaded, Menu, Note, PageHeader, Panel, Table, Tabs, cn, confirm, toast, type Column } from "@/components/ui";
+import { Form, Badge, Button, Dialog, Empty, Field, KeyValue, Loaded, Menu, Note, PageHeader, Panel, Table, Tabs, cn, confirm, toast, type Column } from "@/design-system";
 import { useAct, useApi, useMe, type ResourceDef } from "@/lib/session";
 
 type Move = { to: string; label: string; name: string; kind: string; requiresApproval: boolean; blockers: string[] };
@@ -28,7 +28,7 @@ export default function ApplicationPage() {
       {r.outcome_reason ? <Note tone="warn" className="mb-4">{str(r.stage_name)}: {str(r.outcome_reason)}</Note> : null}
       <ol tabIndex={0} className="mb-5 flex gap-1 overflow-x-auto pb-1" aria-label="Steps of this application">{stages.filter((s) => !["rejected", "withdrawn"].includes(s.kind) || s.key === r.stage).map((s) => <li key={s.key} aria-current={s.key === r.stage ? "step" : undefined} className={cn("min-w-24 flex-1 border-t-4 pt-1.5 text-xs", s.key === r.stage ? "border-primary font-semibold" : passed.has(s.key) ? "border-ok text-muted" : "border-line text-muted")}>{s.name}</li>)}</ol>
       <Tabs tabs={tabs} value={tabs.some((t) => t.key === tab) ? tab : "progress"} onChange={(k) => router.replace(`/app/pipeline/${id}${k === "progress" ? "" : `?tab=${k}`}`, { scroll: false })} />
-      <Dialog open={give} onClose={() => setGive(false)} title="Assign to someone"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void act(() => api("POST", `/applications/${id}/assign`, { userId: to }), "Assigned").then(() => setGive(false)); }}><Field label="Recruiter"><RecordPicker from="users" value={to} label={str(r.assigned_name)} onChange={setTo} placeholder="Nobody" /></Field><Button type="submit" look="primary" busy={busy}>Assign</Button></form></Dialog></>;
+      <Dialog open={give} onClose={() => setGive(false)} title="Assign to someone"><Form className="grid gap-4" onSubmit={() => {  void act(() => api("POST", `/applications/${id}/assign`, { userId: to }), "Assigned").then(() => setGive(false)); }}><Field label="Recruiter"><RecordPicker from="users" value={to} label={str(r.assigned_name)} onChange={setTo} placeholder="Nobody" /></Field><Button type="submit" look="primary" busy={busy}>Assign</Button></Form></Dialog></>;
   }}</Loaded>;
 }
 function Child({ def, id }: { def: ResourceDef; id: string }) {

@@ -2,7 +2,7 @@
 import { useT } from "@/components/portal";
 import { str, type Rec } from "@/lib/api";
 import { time, words } from "@/lib/format";
-import { Badge, Empty, Loaded, PageHeader, Panel } from "@/components/ui";
+import { Badge, Empty, Loaded, PageHeader, Panel } from "@/design-system";
 import { useApi, useMe } from "@/lib/session";
 export default function Dates() {
   const q = useApi<{ items: Rec[] }>("/portal/appointments"), t = useT(), { view } = useMe(), now = new Date().toISOString();

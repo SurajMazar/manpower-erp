@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useT } from "@/components/portal";
 import { str, type Rec } from "@/lib/api";
 import { time } from "@/lib/format";
-import { LinkButton, Loaded, PageHeader, Panel } from "@/components/ui";
+import { LinkButton, Loaded, PageHeader, Panel } from "@/design-system";
 import { useApi, useMe } from "@/lib/session";
 type Overview = { number: string; full_name: string; profile_complete: boolean; active_applications: number; rejected_documents: number; passport_registered: boolean; missingDocuments: (string | Rec)[]; nextAppointment: Rec | null };
 export default function PortalHome() {

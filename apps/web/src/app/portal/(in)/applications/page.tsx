@@ -5,7 +5,7 @@ import { useT } from "@/components/portal";
 import { api, str, type Rec } from "@/lib/api";
 import { country } from "@/lib/countries";
 import { date } from "@/lib/format";
-import { Badge, Button, Dialog, Empty, Field, LinkButton, Loaded, Note, PageHeader, Panel, Textarea } from "@/components/ui";
+import { Form, Badge, Button, Dialog, Empty, Field, LinkButton, Loaded, Note, PageHeader, Panel, Textarea } from "@/design-system";
 import { useApi, useForm, useMe } from "@/lib/session";
 const stageTone = (k: unknown) => (k === "deployed" || k === "selected" ? "ok" : k === "rejected" ? "danger" : k === "withdrawn" ? "muted" : "info");
 export default function Applications() {
@@ -14,5 +14,5 @@ export default function Applications() {
 }
 function Apply({ id, title, close }: { id: string; title: string; close: () => void }) {
   const t = useT(), router = useRouter(), f = useForm({ note: "" }, (v) => api("POST", "/portal/applications", { vacancyId: id, note: v.note || null }), t("Application sent", "आवेदन पठाइयो"), (r) => router.replace(`/portal/applications/${str((r as Rec).id)}`));
-  return <Dialog open onClose={close} title={`${t("Apply", "आवेदन")}: ${title}`} description={t("The office sees your details and your papers.", "कार्यालयले तपाईंको विवरण र कागजात देख्नेछ।")}><form className="grid gap-4" onSubmit={(e) => void f.submit(e)}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label={t("Anything the office should know", "कार्यालयले जान्नुपर्ने कुरा")} error={f.errors.note}><Textarea value={f.v.note} onChange={(e) => f.set("note", e.target.value)} /></Field><div className="flex justify-end gap-2"><Button onClick={close}>{t("Cancel", "रद्द")}</Button><Button type="submit" look="primary" busy={f.busy}>{t("Send application", "आवेदन पठाउनुहोस्")}</Button></div></form></Dialog>;
+  return <Dialog open onClose={close} title={`${t("Apply", "आवेदन")}: ${title}`} description={t("The office sees your details and your papers.", "कार्यालयले तपाईंको विवरण र कागजात देख्नेछ।")}><Form className="grid gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label={t("Anything the office should know", "कार्यालयले जान्नुपर्ने कुरा")} error={f.errors.note}><Textarea value={f.v.note} onChange={(e) => f.set("note", e.target.value)} /></Field><div className="flex justify-end gap-2"><Button onClick={close}>{t("Cancel", "रद्द")}</Button><Button type="submit" look="primary" busy={f.busy}>{t("Send application", "आवेदन पठाउनुहोस्")}</Button></div></Form></Dialog>;
 }

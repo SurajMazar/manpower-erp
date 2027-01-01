@@ -1,5 +1,5 @@
 "use client";
-import { Archive, Pencil, Plus, UserPlus } from "lucide-react";
+import { Archive, Pencil, Plus, UserPlus } from "@/design-system/icons";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError, api, query, str, type Page, type Rec } from "@/lib/api";
@@ -9,7 +9,7 @@ import { RecordPicker, StatusBadge, refPath, useValue } from "@/components/field
 import { History } from "@/components/history";
 import { RecordSheet, Transitions, listFields, useChildren, useDef, useRecord } from "@/components/record";
 import { extras, Side } from "@/components/extras";
-import { Badge, Button, Dialog, Empty, Failure, Field, KeyValue, Loaded, Menu, Note, PageHeader, Pager, Panel, Table, Tabs, confirm, toast } from "@/components/ui";
+import { Form, Badge, Button, Dialog, Empty, Failure, Field, KeyValue, Loaded, Menu, Note, PageHeader, Pager, Panel, Table, Tabs, confirm, toast } from "@/design-system";
 import { useAct, useApi, useMe, type ResourceDef } from "@/lib/session";
 
 const WITH_DOCS = ["candidates", "employers", "demands", "contracts", "medicals", "trainings", "visas", "travels", "complaints", "staff", "vendors", "expense_claims", "incidents", "tickets", "employer_contracts"];
@@ -37,7 +37,7 @@ export default function DetailPage() {
       {r.status_reason ? <Note tone="warn" className="mb-4">{words(r.status)}: {str(r.status_reason)}</Note> : null}
       <Tabs value={tabs.some((t) => t.key === tab) ? tab : "details"} tabs={tabs} onChange={(k) => router.replace(`/app/r/${resource}/${id}${k === "details" ? "" : `?tab=${k}`}`, { scroll: false })} />
       <RecordSheet resource={resource} record={r} open={edit} onClose={() => setEdit(false)} />
-      <Dialog open={give} onClose={() => setGive(false)} title="Assign to someone"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void act(() => api("POST", `/${resource}/${id}/assign`, { userId: to }), "Assigned").then(() => setGive(false)); }}><Field label="Person"><RecordPicker from="users" value={to} label={str(r.assigned_to_label)} onChange={setTo} placeholder="Nobody" /></Field><Button type="submit" look="primary" busy={busy}>Assign</Button></form></Dialog></>;
+      <Dialog open={give} onClose={() => setGive(false)} title="Assign to someone"><Form className="grid gap-4" onSubmit={() => {  void act(() => api("POST", `/${resource}/${id}/assign`, { userId: to }), "Assigned").then(() => setGive(false)); }}><Field label="Person"><RecordPicker from="users" value={to} label={str(r.assigned_to_label)} onChange={setTo} placeholder="Nobody" /></Field><Button type="submit" look="primary" busy={busy}>Assign</Button></Form></Dialog></>;
   }}</Loaded>;
 }
 function LinkedList({ path, kind }: { path: string; kind: "applications" | "passports" }) {

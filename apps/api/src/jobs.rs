@@ -122,7 +122,7 @@ async fn deliver(app: &App, org: Uuid, p: &Value) -> anyhow::Result<()> {
     for (user, email, name, prefs) in to {
         let want = &prefs["notifications"][s("category")];
         if want["app"] == json!(false) && s("category") != "security" { continue; }
-        let new: Option<Uuid> = sqlx::query_scalar("insert into notifications (org_id, user_id, category, title, link, event_key) values ($1,$2,$3,$4,$5,$6) on conflict (user_id, event_key) do nothing returning id").bind(org).bind(user).bind(s("category")).bind(s("title")).bind(s("link")).bind(s("key")).fetch_optional(&app.sys).await?;
+        let new: Option<Uuid> = sqlx::query_scalar("insert into notifications (org_id, user_id, category, title, link, event_key, priority) values ($1,$2,$3,$4,$5,$6,$7) on conflict (user_id, event_key) do nothing returning id").bind(org).bind(user).bind(s("category")).bind(s("title")).bind(s("link")).bind(s("key")).bind(if s("category") == "security" || s("key").contains("overdue") || s("key").contains("late") { "high" } else { "normal" }).fetch_optional(&app.sys).await?;
         let Some(id) = new else { continue };
         let message = json!({"user": user, "type": "notification", "id": id, "category": s("category"), "title": s("title"), "link": s("link")}).to_string();
         // The list on the page stays correct without this message; it only makes it appear at once.
@@ -280,21 +280,23 @@ async fn run_now(State(app): State<App>, a: Auth, Path(name): Path<String>) -> R
 // ---- notification centre ----
 pub const CATEGORIES: &[&str] = &["passports", "recruitment", "compliance", "documents", "finance", "tasks", "system", "security"];
 #[derive(Deserialize)]
-struct NoteQ { #[serde(default)] unread: bool, category: Option<String>, before: Option<DateTime<Utc>> }
+struct NoteQ { #[serde(default)] unread: bool, #[serde(default)] archived: bool, category: Option<String>, before: Option<DateTime<Utc>> }
 async fn notifications(State(app): State<App>, Anyone(a): Anyone, Query(q): Query<NoteQ>) -> Result<Json<Value>> {
     let mut tx = app.tx(a.org).await?;
-    let items = rows!(&mut tx, "select id, category, title, body, link, read_at, created_at from notifications where user_id = $1 and (not $2 or read_at is null) and ($3::text is null or category = $3) and ($4::timestamptz is null or created_at < $4) order by created_at desc limit 40", a.user, q.unread, &q.category, q.before)?;
-    let unread: i64 = sqlx::query_scalar("select count(*) from notifications where user_id = $1 and read_at is null").bind(a.user).fetch_one(&mut *tx).await?;
+    let items = rows!(&mut tx, "select id, category, priority, title, body, link, read_at, archived_at, created_at from notifications where user_id = $1 and (archived_at is not null) = $5 and (not $2 or read_at is null) and ($3::text is null or category = $3) and ($4::timestamptz is null or created_at < $4) order by created_at desc limit 40", a.user, q.unread, &q.category, q.before, q.archived)?;
+    let unread: i64 = sqlx::query_scalar("select count(*) from notifications where user_id = $1 and read_at is null and archived_at is null").bind(a.user).fetch_one(&mut *tx).await?;
     Ok(Json(json!({"items": items, "unread": unread})))
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Read { #[serde(default)] ids: Vec<Uuid>, #[serde(default)] all: bool, #[serde(default = "yes")] read: bool }
+struct Read { #[serde(default)] ids: Vec<Uuid>, #[serde(default)] all: bool, #[serde(default = "yes")] read: bool, /// Puts away, or takes back, instead of marking as read.
+    #[serde(default)] archive: Option<bool> }
 fn yes() -> bool { true }
 async fn read(State(app): State<App>, Anyone(a): Anyone, Json(b): Json<Read>) -> Result<StatusCode> {
     if b.ids.len() > 200 { return bad("Choose at most 200 notifications"); }
     let mut tx = app.tx(a.org).await?;
     sqlx::query("update notifications set read_at = case when $4 then coalesce(read_at, now()) end where user_id = $1 and ($2 or id = any($3))").bind(a.user).bind(b.all).bind(&b.ids).bind(b.read).execute(&mut *tx).await?;
+    if let Some(put_away) = b.archive { sqlx::query("update notifications set archived_at = case when $4 then coalesce(archived_at, now()) end where user_id = $1 and ($2 and read_at is not null or id = any($3))").bind(a.user).bind(b.all && put_away).bind(&b.ids).bind(put_away).execute(&mut *tx).await?; }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -317,7 +319,7 @@ async fn save_prefs(State(app): State<App>, Anyone(a): Anyone, Json(b): Json<Has
 /// Text for reading aloud. Counts only: no names, numbers of documents, codes or amounts.
 async fn digest(State(app): State<App>, Anyone(a): Anyone) -> Result<Json<Value>> {
     let mut tx = app.tx(a.org).await?;
-    let counts: Vec<(String, i64)> = sqlx::query_as("select category, count(*) from notifications where user_id = $1 and read_at is null group by 1 order by 2 desc").bind(a.user).fetch_all(&mut *tx).await?;
+    let counts: Vec<(String, i64)> = sqlx::query_as("select category, count(*) from notifications where user_id = $1 and read_at is null and archived_at is null group by 1 order by 2 desc").bind(a.user).fetch_all(&mut *tx).await?;
     let (due, late): (i64, i64) = sqlx::query_as("select count(*) filter (where due_on = current_date), count(*) filter (where due_on < current_date) from tasks where assigned_to = $1 and status in ('open','in_progress') and archived_at is null").bind(a.user).fetch_one(&mut *tx).await?;
     let many = |n: i64, one: &str, more: &str| if n == 1 { format!("one {one}") } else { format!("{n} {more}") };
     let total: i64 = counts.iter().map(|c| c.1).sum();

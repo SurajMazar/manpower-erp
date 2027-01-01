@@ -1,5 +1,5 @@
 "use client";
-import { Pencil, Printer } from "lucide-react";
+import { Pencil, Printer } from "@/design-system/icons";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +8,7 @@ import { date, money, time, today, words } from "@/lib/format";
 import { DateInput, StatusBadge } from "@/components/fields";
 import { Timeline } from "@/components/history";
 import { VoucherForm } from "@/components/money";
-import { Button, Dialog, Field, KeyValue, Loaded, Menu, Note, PageHeader, Panel, Table, Textarea, confirm } from "@/components/ui";
+import { Form, Button, Dialog, Field, KeyValue, Loaded, Menu, Note, PageHeader, Panel, Table, Textarea, confirm } from "@/design-system";
 import { useAct, useApi, useForm, useMe } from "@/lib/session";
 const SOURCE: Record<string, [string, string]> = { invoices: ["Invoice", "/app/accounting/invoices"], settlements: ["Receipt or payment", "/app/accounting/settlements"], expense_claims: ["Expense claim", "/app/r/expense_claims"] };
 export default function VoucherPage() {
@@ -22,4 +22,4 @@ export default function VoucherPage() {
         <div className="grid gap-5"><Panel title="Voucher"><KeyValue items={[["Date", date(v.date, view)], ["Reference", str(v.reference)], ["Branch", str(v.branch_name)], ["Comes from", src ? <Link key="s" className="text-primary-text hover:underline" href={`${src[1]}/${str(v.source_id)}`}>{src[0]}</Link> : "Entered by hand"], ["Posting rule", v.rule ? `${words(v.rule)}, version ${str(v.rule_version)}` : "None"], ["Created", `${time(v.created_at, view)} by ${str(v.created_by_name)}`], ["Posted", v.posted_at ? `${time(v.posted_at, view)} by ${str(v.posted_by_name)}` : "Not yet"]]} /></Panel>{(v.approvals as Rec[]).length > 0 && <Panel title="Approvals"><Timeline items={(v.approvals as Rec[]).map((x, i) => ({ id: str(x.id ?? i), at: x.decided_at ?? x.at ?? x.created_at, title: `${words(x.decision ?? x.status)}${x.name ?? x.decided_by_name ? ` by ${str(x.name ?? x.decided_by_name)}` : ""}`, text: str(x.reason) }))} /></Panel>}</div></div>
       {back && <Reverse id={id} close={() => { setBack(false); void q.refetch(); }} />}</>; }}</Loaded>;
 }
-function Reverse({ id, close }: { id: string; close: () => void }) { const f = useForm({ date: today(), reason: "" }, (v) => api("POST", `/accounting/vouchers/${id}/reverse`, v), "Voucher reversed", close); return <Dialog open onClose={close} title="Reverse this voucher?" description="A new voucher with the opposite amounts is posted. Both stay in the books."><form className="grid gap-4" onSubmit={(e) => void f.submit(e)}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label="Date of the reversal" required error={f.errors.date}><DateInput value={f.v.date} onChange={(v) => f.set("date", v)} /></Field><Field label="Reason" required error={f.errors.reason}><Textarea value={f.v.reason} onChange={(e) => f.set("reason", e.target.value)} /></Field><div className="flex justify-end gap-2"><Button onClick={close}>Cancel</Button><Button look="danger" type="submit" busy={f.busy}>Reverse voucher</Button></div></form></Dialog>; }
+function Reverse({ id, close }: { id: string; close: () => void }) { const f = useForm({ date: today(), reason: "" }, (v) => api("POST", `/accounting/vouchers/${id}/reverse`, v), "Voucher reversed", close); return <Dialog open onClose={close} title="Reverse this voucher?" description="A new voucher with the opposite amounts is posted. Both stay in the books."><Form className="grid gap-4" onSubmit={() => void f.submit()}>{f.error && <Note tone="danger">{f.error}</Note>}<Field label="Date of the reversal" required error={f.errors.date}><DateInput value={f.v.date} onChange={(v) => f.set("date", v)} /></Field><Field label="Reason" required error={f.errors.reason}><Textarea value={f.v.reason} onChange={(e) => f.set("reason", e.target.value)} /></Field><div className="flex justify-end gap-2"><Button onClick={close}>Cancel</Button><Button look="danger" type="submit" busy={f.busy}>Reverse voucher</Button></div></Form></Dialog>; }

@@ -4,7 +4,7 @@ import { useT } from "@/components/portal";
 import { api, str, type Rec } from "@/lib/api";
 import { country } from "@/lib/countries";
 import { date, money, time, words } from "@/lib/format";
-import { Badge, Button, KeyValue, Loaded, Note, PageHeader, Panel, confirm } from "@/components/ui";
+import { Badge, Button, KeyValue, Loaded, Note, PageHeader, Panel, confirm } from "@/design-system";
 import { useApi, useMe } from "@/lib/session";
 export default function Application() {
   const { id } = useParams<{ id: string }>(), q = useApi(`/portal/applications/${id}`), t = useT(), { view } = useMe();

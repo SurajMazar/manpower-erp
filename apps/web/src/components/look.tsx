@@ -1,13 +1,10 @@
 "use client";
 import { useEffect } from "react";
+import { useLook } from "@/design-system/theme/provider";
 import { useMe } from "@/lib/session";
-/** Applies the person's own display choices and keeps a copy for the next first paint. Holds no personal data. */
+/** Brings the display choices saved with the account to this device. */
 export function LookSync() {
-  const { me } = useMe(), { mode = "light", contrast = "normal", density } = me.prefs;
-  useEffect(() => {
-    const d = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => { d.dataset.mode = mode === "dark" || (mode === "system" && mq.matches) ? "dark" : "light"; d.dataset.contrast = contrast; if (density) d.dataset.density = density; d.lang = me.locale; };
-    apply(); localStorage.setItem("erp-look", JSON.stringify({ mode, contrast, ...(density ? { density } : {}) })); mq.addEventListener("change", apply); return () => mq.removeEventListener("change", apply);
-  }, [mode, contrast, density, me.locale]);
+  const { me } = useMe(), { setLook } = useLook(), { mode, contrast, density } = me.prefs;
+  useEffect(() => { setLook({ ...(mode ? { mode } : {}), ...(contrast ? { contrast } : {}), ...(density ? { density } : {}) }); document.documentElement.lang = me.locale; document.cookie = `lang=${me.locale}; path=/; max-age=31536000; samesite=lax`; }, [mode, contrast, density, me.locale, setLook]);
   return null;
 }

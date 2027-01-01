@@ -89,21 +89,31 @@ async fn rename(State(app): State<App>, a: Auth, Json(b): Json<Rename>) -> Resul
 // ---- appearance ----
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Tokens { pub primary: String, pub accent: String, pub radius: u8, pub density: String, pub font: String, pub sidebar: String }
+pub struct Tokens {
+    pub primary: String, pub accent: String, pub radius: u8, pub density: String, pub font: String, pub sidebar: String,
+    // Added later: designs saved before keep working with these values.
+    #[serde(default = "font_size")] pub font_size: u8, #[serde(default = "comfortable")] pub nav: String, #[serde(default = "light")] pub mode: String,
+}
+fn font_size() -> u8 { 14 }
+fn comfortable() -> String { "comfortable".into() }
+fn light() -> String { "light".into() }
 impl Tokens {
     fn problem(&self) -> Option<(&'static str, &'static str)> {
         let hex = |s: &str| s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit());
         if !hex(&self.primary) { return Some(("primary", "Enter a colour such as #1d4ed8")); }
         if !hex(&self.accent) { return Some(("accent", "Enter a colour such as #0f766e")); }
         if self.radius > 16 { return Some(("radius", "Use 0 to 16 pixels")); }
-        if !["compact", "comfortable"].contains(&self.density.as_str()) { return Some(("density", "Choose a density")); }
-        if !["inter", "noto", "system"].contains(&self.font.as_str()) { return Some(("font", "Choose a font")); }
+        if !["compact", "standard", "comfortable"].contains(&self.density.as_str()) { return Some(("density", "Choose a density")); }
+        if !["plex", "inter", "noto", "system"].contains(&self.font.as_str()) { return Some(("font", "Choose a font")); }
         if !["light", "dark", "brand"].contains(&self.sidebar.as_str()) { return Some(("sidebar", "Choose a sidebar style")); }
+        if !(13..=16).contains(&self.font_size) { return Some(("fontSize", "Use 13 to 16 pixels")); }
+        if !["compact", "comfortable"].contains(&self.nav.as_str()) { return Some(("nav", "Choose how tight the menu is")); }
+        if !["light", "dark", "system"].contains(&self.mode.as_str()) { return Some(("mode", "Choose light, dark or system")); }
         None
     }
 }
-fn preset(primary: &str, accent: &str, radius: u8, density: &str, font: &str, sidebar: &str) -> Value { json!({"primary": primary, "accent": accent, "radius": radius, "density": density, "font": font, "sidebar": sidebar}) }
-fn presets() -> Value { json!([{"name": "Harbour", "tokens": preset("#1f5fa8", "#0f766e", 8, "comfortable", "inter", "light")}, {"name": "Pine", "tokens": preset("#166a4f", "#b45309", 6, "comfortable", "inter", "dark")}, {"name": "Plum", "tokens": preset("#7c3a72", "#1f5fa8", 10, "comfortable", "noto", "light")}, {"name": "Ledger", "tokens": preset("#334155", "#1f5fa8", 2, "compact", "system", "light")}, {"name": "Clay", "tokens": preset("#a8442a", "#166a4f", 8, "comfortable", "inter", "brand")}]) }
+fn preset(primary: &str, accent: &str, radius: u8, density: &str, font: &str, sidebar: &str) -> Value { json!({"primary": primary, "accent": accent, "radius": radius, "density": density, "font": font, "sidebar": sidebar, "fontSize": 14, "nav": "comfortable", "mode": "light"}) }
+fn presets() -> Value { json!([{"name": "Ink and paper", "tokens": preset("#1f4a8c", "#0f766e", 4, "comfortable", "plex", "brand")}, {"name": "Pine", "tokens": preset("#166a4f", "#b45309", 4, "comfortable", "plex", "brand")}, {"name": "Plum", "tokens": preset("#7c3a72", "#1f5fa8", 6, "comfortable", "noto", "light")}, {"name": "Ledger", "tokens": preset("#334155", "#1f5fa8", 2, "compact", "plex", "dark")}, {"name": "Clay", "tokens": preset("#a8442a", "#166a4f", 8, "standard", "inter", "brand")}]) }
 pub async fn published(tx: &mut Tx) -> Result<Value> { Ok(sqlx::query_scalar("select tokens from themes where status = 'published'").fetch_optional(&mut **tx).await?.unwrap_or_else(|| presets()[0]["tokens"].clone())) }
 async fn themes(State(app): State<App>, a: Auth) -> Result<Json<Value>> {
     a.require("theme.manage")?;
