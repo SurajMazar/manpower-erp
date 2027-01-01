@@ -270,3 +270,33 @@ async fn the_virus_scanner_decides_and_its_absence_is_not_a_pass() {
     assert_eq!(r["scanStatus"], "quarantined", "{r}");
     assert_eq!(t.post(&m, &format!("/documents/{}/access", r["id"].as_str().unwrap()), json!({})).await.status, 409);
 }
+
+/// Every combination of rights builds its own query, so each role is asked for every part of the home screen.
+#[tokio::test]
+async fn the_home_screen_opens_for_every_role() {
+    let t = t().await;
+    for who in ["admin", "manager", "recruiter", "custodian", "verifier", "compliance", "accountant", "cashier", "auditor", "pokhara"] {
+        let u = t.demo(who).await;
+        for w in ["queue", "journey", "today", "tasks", "custody", "approvals", "activity", "visas", "departures", "money", "result", "branches", "system"] {
+            let r = t.get(&u, &format!("/desk/widget/{w}")).await;
+            assert!(matches!(r.status, 200 | 403), "{who} {w}: {} {}", r.status, r.body);
+        }
+    }
+    let c = t.demo("compliance").await;
+    t.get(&c, "/desk/widget/today").await.is(200);
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn coming_up_counts_what_does_not_fit_and_leaves_out_what_was_cancelled() {
+    let t = t().await;
+    let m = t.demo("manager").await;
+    let count = |v: &Value| v["counts"].as_array().unwrap().iter().find(|c| c["kind"] == "appointment").map_or(0, |c| c["n"].as_i64().unwrap());
+    let before = count(&t.get(&m, "/desk/widget/today").await.ok());
+    let mut last = None;
+    for i in 0..11 { last = Some(t.post(&m, "/appointments", json!({"title": format!("Visit {i}"), "starts_at": at(1), "location": "Front desk"})).await.id()); }
+    let now = t.get(&m, "/desk/widget/today").await.ok();
+    assert_eq!(now["items"].as_array().unwrap().len(), 9);
+    assert!(count(&now) >= before + 11, "{}", now["counts"]);
+    let seen = count(&now);
+    t.post(&m, &format!("/appointments/{}/transition", last.unwrap()), json!({"to": "cancelled"})).await.ok();
+    assert_eq!(count(&t.get(&m, "/desk/widget/today").await.ok()), seen - 1);
+}

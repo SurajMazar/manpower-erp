@@ -236,11 +236,12 @@ async fn today(tx: &mut Tx, a: &Auth) -> Result<Value> {
     let who = "join applications p on p.id = t.application_id join candidates c on c.id = p.candidate_id";
     let mut parts = Vec::new();
     if a.can("interview.view") { parts.push(format!("select 'interview' as kind, t.starts_at as at, c.full_name as label, coalesce(t.round_name, 'Interview') as sub, '/app/r/interviews/' || t.id as href from interviews t {who} where {} and t.archived_at is null and t.status = 'scheduled'", a.scope_sql("interview.view", "t"))); }
-    if a.can("medical.view") { parts.push(format!("select 'medical', t.appointment_at, c.full_name, coalesce(t.provider, 'Medical check'), '/app/r/medicals/' || t.id from medicals t {who} where {} and t.archived_at is null", a.scope_sql("medical.view", "t"))); }
-    if a.can("travel.view") { parts.push(format!("select 'travel', t.departs_at, c.full_name, concat_ws(' ', t.flight_no, t.from_airport, '–', t.to_airport), '/app/r/travels/' || t.id from travels t {who} where {} and t.archived_at is null and t.status not in ('cancelled','departed','arrived')", a.scope_sql("travel.view", "t"))); }
-    if a.can("appointment.view") { parts.push(format!("select 'appointment', t.starts_at, coalesce(c.full_name, t.title), t.title, '/app/r/appointments/' || t.id from appointments t left join candidates c on c.id = t.candidate_id where {} and t.archived_at is null", a.scope_sql("appointment.view", "t"))); }
-    if parts.is_empty() { return Ok(json!({"items": []})); }
-    Ok(json!({"items": rows!(tx, format!("select * from ({}) z where at >= date_trunc('day', now() at time zone 'Asia/Kathmandu') at time zone 'Asia/Kathmandu' and at < now() + interval '8 days' order by at limit 9", parts.join(" union all ")))?}))
+    if a.can("medical.view") { parts.push(format!("select 'medical' as kind, t.appointment_at as at, c.full_name as label, coalesce(t.provider, 'Medical check') as sub, '/app/r/medicals/' || t.id as href from medicals t {who} where {} and t.archived_at is null and t.status = 'scheduled'", a.scope_sql("medical.view", "t"))); }
+    if a.can("travel.view") { parts.push(format!("select 'travel' as kind, t.departs_at as at, c.full_name as label, concat_ws(' ', t.flight_no, t.from_airport, '–', t.to_airport) as sub, '/app/r/travels/' || t.id as href from travels t {who} where {} and t.archived_at is null and t.status not in ('cancelled','departed','arrived')", a.scope_sql("travel.view", "t"))); }
+    if a.can("appointment.view") { parts.push(format!("select 'appointment' as kind, t.starts_at as at, coalesce(c.full_name, t.title) as label, t.title as sub, '/app/r/appointments/' || t.id as href from appointments t left join candidates c on c.id = t.candidate_id where {} and t.archived_at is null and t.status = 'scheduled'", a.scope_sql("appointment.view", "t"))); }
+    if parts.is_empty() { return Ok(json!({"items": [], "counts": []})); }
+    let due = format!("from ({}) z where at >= date_trunc('day', now() at time zone 'Asia/Kathmandu') at time zone 'Asia/Kathmandu' and at < now() + interval '8 days'", parts.join(" union all "));
+    Ok(json!({"items": rows!(tx, format!("select * {due} order by at limit 9"))?, "counts": rows!(tx, format!("select kind, count(*) as n {due} group by kind"))?}))
 }
 async fn custody(tx: &mut Tx, a: &Auth) -> Result<Value> {
     let s = a.scope_sql("passport.view", "t"); let s = format!("({s} or {})", s.replace("t.branch_id", "t.custody_branch_id"));

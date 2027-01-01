@@ -31,6 +31,8 @@
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.95em; letter-spacing: -0.01em; }
   .control { width: 100%; min-height: var(--control); padding: 6px 11px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); }
   .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  /* A ground in the colour of the text on it. */
+  .tint { background: color-mix(in srgb, currentColor 13%, var(--surface)); }
   /* Ruled like an account book. */
   .grand-total > * { border-top: 1px solid var(--text); border-bottom: 3px double var(--text); font-weight: 600; }
   /* Rubber stamp: slightly turned, printed, never a button. */
