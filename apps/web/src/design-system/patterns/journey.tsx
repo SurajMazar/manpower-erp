@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { LEGS, type Leg } from "../tokens";
 import { cn } from "../utils/cn";
 import { LEG_BG, LEG_NAME, LEG_TEXT, asLeg } from "./legs";
@@ -16,12 +17,12 @@ export type Stop = { key: string; name: string; leg: unknown; n: number; late: n
 /** The whole office as one route: every step is a stop, and the number is how many people stand there now. */
 export function Route({ stops, href }: { stops: Stop[]; href: (s: Stop) => string }) {
   const max = Math.max(1, ...stops.map((s) => s.n));
-  return <ol className="grid max-lg:gap-0 lg:flex" aria-label="People at each step">{stops.map((s, i) => { const leg = asLeg(s.leg), first = i === 0 || stops[i - 1]?.leg !== s.leg, next = stops[i + 1], size = s.n ? 14 + Math.round((s.n / max) * 16) : 10;
-    return <li key={s.key} className="min-w-0 flex-1"><Link href={href(s)} aria-label={`${s.name}: ${s.n} ${s.n === 1 ? "person" : "people"}${s.late ? `, ${s.late} late` : ""}`} className="group grid h-full grid-cols-[3.25rem_2rem_1fr] items-center rounded-md py-1 hover:bg-surface-2 max-lg:min-h-11 lg:grid-cols-1 lg:content-start lg:justify-items-start lg:py-2">
+  return <ol className="grid lg:flex" aria-label="People at each step">{stops.map((s, i) => { const leg = asLeg(s.leg), first = i === 0 || stops[i - 1]?.leg !== s.leg, next = stops[i + 1], part = s.n / max, size = s.n ? 14 + Math.round(part * 16) : 10, narrow = s.n ? 12 + Math.round(part * 8) : 8;
+    return <li key={s.key} className="min-w-0 flex-1"><Link href={href(s)} aria-label={`${s.name}: ${s.n} ${s.n === 1 ? "person" : "people"}${s.late ? `, ${s.late} late` : ""}`} className="group grid h-full grid-cols-[1.75rem_3rem_minmax(0,1fr)] items-center rounded-md hover:bg-surface-2 max-lg:min-h-11 lg:grid-cols-1 lg:content-start lg:justify-items-start lg:py-2">
       <span className={cn("hidden h-5 truncate text-xs font-medium whitespace-nowrap lg:block", LEG_TEXT[leg])}>{first && LEG_NAME[leg]}</span>
-      <span className={cn("font-mono text-2xl leading-8 tracking-tight max-lg:text-end max-lg:text-lg", s.n ? "font-medium" : "text-muted")}>{s.n}</span>
-      <span aria-hidden className="relative flex items-center max-lg:h-full max-lg:justify-center lg:h-9 lg:w-full"><span className={cn("absolute", LEG_BG[leg], "max-lg:inset-y-[-4px] max-lg:w-[3px] lg:h-[3px] lg:inset-x-0", i === 0 && "max-lg:top-1/2", !next && "max-lg:bottom-1/2 lg:right-auto lg:w-4")} /><span className={cn("relative z-10 rounded-full border-[3px] bg-surface transition-transform group-hover:scale-110", LEG_BORDER[leg], s.n > 0 && cn(LEG_BG[leg], "border-surface outline-2 outline-offset-0"), )} style={{ width: size, height: size, outlineColor: s.n ? `var(--leg-${leg})` : undefined }} /></span>
-      <span className="min-w-0 pe-2"><span className="block text-sm leading-4 max-2xl:text-xs max-2xl:leading-4 max-md:text-sm">{s.name}</span><span className={cn("block text-xs", s.late ? "font-medium text-danger" : "text-muted")}>{s.late ? `${s.late} late` : s.n && s.days !== null ? (s.days ? `${s.days} d on average` : "since today") : "\u00a0"}</span></span></Link></li>; })}</ol>;
+      <span className={cn("font-mono text-2xl leading-8 tracking-tight max-lg:ps-2 max-lg:text-lg", s.n ? "font-medium" : "text-muted")}>{s.n}</span>
+      <span aria-hidden className="relative flex items-center max-lg:-order-1 max-lg:h-full max-lg:justify-center lg:h-9 lg:w-full"><span className={cn("absolute", LEG_BG[leg], "max-lg:inset-y-0 max-lg:w-[3px] lg:h-[3px] lg:inset-x-0", i === 0 && "max-lg:top-1/2", !next && "max-lg:bottom-1/2 lg:right-auto lg:w-4")} /><span className={cn("relative z-10 size-(--narrow) rounded-full border-[3px] bg-surface lg:size-(--wide) transition-transform group-hover:scale-110", LEG_BORDER[leg], s.n > 0 && cn(LEG_BG[leg], "border-surface outline-2 outline-offset-0"), )} style={{ "--wide": `${size}px`, "--narrow": `${narrow}px`, outlineColor: s.n ? `var(--leg-${leg})` : undefined } as CSSProperties} /></span>
+      <span className="min-w-0 lg:pe-2 max-lg:flex max-lg:items-baseline max-lg:justify-between max-lg:gap-3"><span className="block leading-5 lg:text-xs lg:leading-4 2xl:text-sm">{s.name}</span><span className={cn("block text-xs max-lg:shrink-0", s.late ? "font-medium text-danger" : "text-muted")}>{s.late ? `${s.late} late` : s.n && s.days !== null ? (s.days ? `${s.days} d on average` : "since today") : "\u00a0"}</span></span></Link></li>; })}</ol>;
 }
 /** One placement in full: where it has been, where it is, what is left. It always fits; only the present step is written out. */
 export function Track({ stops, at, passed }: { stops: { key: string; name: string; leg?: unknown }[]; at: string; passed: Set<unknown> }) {

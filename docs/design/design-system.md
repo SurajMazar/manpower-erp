@@ -69,6 +69,7 @@ page after loading, which is why reduced motion is not switched through Ant Desi
 | --- | --- |
 | `e2e/layout.spec.ts` | 23 screens at 1440, 1024, 768, 390 and 360: no sideways scrolling, one title, no errors, axe (WCAG 2.2 AA) |
 | `e2e/visual.spec.ts` | Ten screens against pictures. Text is drawn differently on each system, so it runs on macOS only, not in CI |
+| `e2e/small.spec.ts` | The journey line and the website's header on phones |
 | `e2e/leave.spec.ts` | Unsaved entries and drafts |
 | `e2e/early.spec.ts` | Typing before the scripts have arrived, with and without reduced motion |
 
